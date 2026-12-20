@@ -1,0 +1,76 @@
+name: LYTowerDefense
+options:
+  bundleIdPrefix: com.leongyutrading
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.0"
+  createIntermediateGroups: true
+  defaultConfig: Debug
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_REGION: "zh-Hant"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    ENABLE_PREVIEWS: YES
+    GENERATE_INFOPLIST_FILE: NO
+
+targets:
+  LYTowerDefense:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: Models
+        group: Models
+      - path: Nodes
+        group: Nodes
+      - path: Scenes
+        group: Scenes
+      - path: UI
+        group: UI
+      - path: Assets.xcassets
+        group: Resources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: "萌將塔防"
+        CFBundleName: "$(PRODUCT_NAME)"
+        CFBundleIdentifier: "$(PRODUCT_BUNDLE_IDENTIFIER)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: "zh-Hant"
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen:
+          UIColorName: "LaunchBackground"
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        "UISupportedInterfaceOrientations~ipad":
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.leongyutrading.lygametowerdefense
+        PRODUCT_NAME: LYTowerDefense
+        INFOPLIST_FILE: Info.plist
+        CODE_SIGN_STYLE: Automatic
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+
+schemes:
+  LYTowerDefense:
+    build:
+      targets:
+        LYTowerDefense: all
+    run:
+      config: Debug
+    archive:
+      config: Release
