@@ -1,7 +1,7 @@
 import SpriteKit
 import UIKit
 
-/// 敵軍單位節點（頭頂血條、減速狀態、路徑行進、與小盾兵近戰攔截）
+/// 敵軍單位節點（採用高清手繪透明 PNG、頭頂血條、冰霜減速與近戰攔截）
 final class EnemyNode: SKNode {
     let enemyType: EnemyType
     let stats: EnemyStats
@@ -39,40 +39,63 @@ final class EnemyNode: SKNode {
 
         let texture = ProceduralTextureFactory.shared.enemyTexture(type: type)
         self.spriteNode = SKSpriteNode(texture: texture)
-        self.spriteNode.size = type.stats.isBoss
-            ? CGSize(width: 132, height: 116)
-            : CGSize(width: 78, height: 82)
+        self.spriteNode.anchorPoint = CGPoint(x: 0.5, y: 0.12)
 
-        self.hpBarWidth = type.stats.isBoss ? 104 : 58
-        self.hpBarBackground = SKSpriteNode(color: UIColor(white: 0.12, alpha: 0.85), size: CGSize(width: hpBarWidth + 4, height: type.stats.isBoss ? 12 : 9))
-        self.hpBarBackground.position = CGPoint(x: 0, y: (self.spriteNode.size.height / 2) + 12)
+        let maxDim: CGFloat
+        switch type {
+        case .shortLegInfantry, .maskedBandit:
+            maxDim = 86
+        case .heavyShieldFatty:
+            maxDim = 102
+        case .woodenHorseCavalry:
+            maxDim = 104
+        case .siegeRamBoss:
+            maxDim = 156
+        }
+        self.spriteNode.size = ProceduralTextureFactory.shared.fittedSize(
+            for: texture,
+            maxWidth: maxDim,
+            maxHeight: maxDim
+        )
+
+        let topY = self.spriteNode.size.height * 0.90 + 10
+        self.hpBarWidth = type.stats.isBoss ? 114 : 60
+        self.hpBarBackground = SKSpriteNode(
+            color: UIColor(white: 0.10, alpha: 0.86),
+            size: CGSize(width: hpBarWidth + 4, height: type.stats.isBoss ? 12 : 9)
+        )
+        self.hpBarBackground.position = CGPoint(x: 0, y: topY)
         self.hpBarBackground.zPosition = 20
 
-        self.hpBarFill = SKSpriteNode(color: UIColor(red: 0.28, green: 0.82, blue: 0.30, alpha: 1), size: CGSize(width: hpBarWidth, height: type.stats.isBoss ? 8 : 5.5))
+        self.hpBarFill = SKSpriteNode(
+            color: UIColor(red: 0.28, green: 0.84, blue: 0.30, alpha: 1),
+            size: CGSize(width: hpBarWidth, height: type.stats.isBoss ? 8 : 5.5)
+        )
         self.hpBarFill.anchorPoint = CGPoint(x: 0.0, y: 0.5)
         self.hpBarFill.position = CGPoint(x: -hpBarWidth / 2, y: 0)
         self.hpBarFill.zPosition = 21
         self.hpBarBackground.addChild(self.hpBarFill)
 
-        self.frostOverlay = SKShapeNode(circleOfRadius: type.stats.bodyRadius * 1.15)
-        self.frostOverlay.fillColor = UIColor(red: 0.48, green: 0.88, blue: 1.0, alpha: 0.25)
-        self.frostOverlay.strokeColor = UIColor(red: 0.72, green: 0.95, blue: 1.0, alpha: 0.85)
+        self.frostOverlay = SKShapeNode(ellipseOf: CGSize(width: self.spriteNode.size.width * 0.95, height: 34))
+        self.frostOverlay.position = CGPoint(x: 0, y: 6)
+        self.frostOverlay.fillColor = UIColor(red: 0.48, green: 0.88, blue: 1.0, alpha: 0.32)
+        self.frostOverlay.strokeColor = UIColor(red: 0.78, green: 0.96, blue: 1.0, alpha: 0.9)
         self.frostOverlay.lineWidth = 2.5
-        self.frostOverlay.zPosition = 12
+        self.frostOverlay.zPosition = -1
         self.frostOverlay.isHidden = true
 
         super.init()
         self.position = waypoints.first ?? .zero
         self.zPosition = 60
 
-        addChild(spriteNode)
         addChild(frostOverlay)
+        addChild(spriteNode)
         addChild(hpBarBackground)
 
         if type.stats.isBoss {
             let bossTag = SKLabelNode(fontNamed: "PingFangTC-Semibold")
             bossTag.text = "首領・機關衝車王"
-            bossTag.fontSize = 20
+            bossTag.fontSize = 21
             bossTag.fontColor = UIColor(red: 1.0, green: 0.86, blue: 0.30, alpha: 1)
             bossTag.position = CGPoint(x: 0, y: hpBarBackground.position.y + 14)
             bossTag.zPosition = 22
@@ -81,8 +104,8 @@ final class EnemyNode: SKNode {
 
         // Q 版行進輕微彈跳感
         let bounce = SKAction.sequence([
-            SKAction.moveBy(x: 0, y: 5, duration: 0.22),
-            SKAction.moveBy(x: 0, y: -5, duration: 0.22)
+            SKAction.moveBy(x: 0, y: type.stats.isBoss ? 3 : 5, duration: 0.20),
+            SKAction.moveBy(x: 0, y: type.stats.isBoss ? -3 : -5, duration: 0.20)
         ])
         spriteNode.run(SKAction.repeatForever(bounce))
     }
@@ -94,7 +117,6 @@ final class EnemyNode: SKNode {
     func update(dt: TimeInterval) {
         guard !isDead && !reachedGoal else { return }
 
-        // 減速倒數
         if slowRemaining > 0 {
             slowRemaining -= dt
             if slowRemaining <= 0 {
@@ -105,7 +127,6 @@ final class EnemyNode: SKNode {
             }
         }
 
-        // 檢查是否被小盾兵攔截
         if let blocker = blockingSoldier, !blocker.isDead, blocker.parent != nil {
             meleeCooldown -= dt
             if meleeCooldown <= 0 {
@@ -118,7 +139,6 @@ final class EnemyNode: SKNode {
             blockingSoldier = nil
         }
 
-        // 沿著路徑點推進
         guard waypointIndex < waypoints.count else {
             reachedGoal = true
             return
@@ -131,8 +151,10 @@ final class EnemyNode: SKNode {
         let effectiveSpeed = stats.moveSpeed * slowMultiplier
         let step = effectiveSpeed * CGFloat(dt)
 
-        if abs(dx) > 1 {
-            spriteNode.xScale = dx >= 0 ? -1 : 1
+        if abs(dx) > 1.5 {
+            let movingRight = dx > 0
+            let shouldFlip = (movingRight != enemyType.defaultFacesRight)
+            spriteNode.xScale = shouldFlip ? -1 : 1
         }
 
         if distance <= step {
@@ -150,11 +172,9 @@ final class EnemyNode: SKNode {
             progressDistance += step
         }
 
-        // 根據 Y 座標微調圖層深度，呈現自然前後遮擋
-        zPosition = 60 + (960 - position.y) * 0.02
+        zPosition = 60 + (1000 - position.y) * 0.02
     }
 
-    /// 承受傷害，回傳實際扣血數值與是否陣亡
     @discardableResult
     func takeDamage(_ rawDamage: Int, ignoreArmor: Bool = false) -> (appliedDamage: Int, killed: Bool) {
         guard !isDead else { return (0, false) }
@@ -164,7 +184,6 @@ final class EnemyNode: SKNode {
         currentHP = max(0, currentHP - finalDamage)
         updateHealthBar()
 
-        // 受擊閃白
         spriteNode.removeAction(forKey: "hitFlash")
         let flash = SKAction.sequence([
             SKAction.colorize(with: .white, colorBlendFactor: 0.65, duration: 0.05),
@@ -188,7 +207,6 @@ final class EnemyNode: SKNode {
 
     func applySlow(factor: CGFloat, duration: TimeInterval) {
         guard !isDead else { return }
-        // BOSS 與重裝單位具有部分抗緩速效果
         let adjustedFactor = factor + (1.0 - factor) * stats.slowResistance
         slowMultiplier = min(slowMultiplier, max(0.32, adjustedFactor))
         slowRemaining = max(slowRemaining, duration * (1.0 - Double(stats.slowResistance) * 0.4))
@@ -201,7 +219,7 @@ final class EnemyNode: SKNode {
         let ratio = max(0, min(1, CGFloat(currentHP) / CGFloat(maxHP)))
         hpBarFill.size.width = hpBarWidth * ratio
         if ratio > 0.55 {
-            hpBarFill.color = UIColor(red: 0.28, green: 0.82, blue: 0.30, alpha: 1)
+            hpBarFill.color = UIColor(red: 0.28, green: 0.84, blue: 0.30, alpha: 1)
         } else if ratio > 0.28 {
             hpBarFill.color = UIColor(red: 0.96, green: 0.76, blue: 0.20, alpha: 1)
         } else {

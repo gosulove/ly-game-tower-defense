@@ -22,6 +22,13 @@ public enum GeneralGender: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    public var assetName: String {
+        switch self {
+        case .male: return "hero_male"
+        case .female: return "hero_female"
+        }
+    }
+
     public var openingCheerLine: String {
         switch self {
         case .male: return "全軍列陣！誓死守住竹林關口！"

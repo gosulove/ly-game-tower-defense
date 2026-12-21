@@ -19,6 +19,26 @@ public enum EnemyType: String, CaseIterable, Codable {
         }
     }
 
+    public var assetName: String {
+        switch self {
+        case .shortLegInfantry: return "enemy_infantry"
+        case .maskedBandit: return "enemy_thief"
+        case .heavyShieldFatty: return "enemy_shield_fat"
+        case .woodenHorseCavalry: return "enemy_cavalry"
+        case .siegeRamBoss: return "boss_chariot"
+        }
+    }
+
+    /// 原始手繪素材預設朝向（true 表示面向右側，false 表示面向左側）
+    public var defaultFacesRight: Bool {
+        switch self {
+        case .shortLegInfantry, .heavyShieldFatty:
+            return true
+        case .maskedBandit, .woodenHorseCavalry, .siegeRamBoss:
+            return false
+        }
+    }
+
     public var stats: EnemyStats {
         switch self {
         case .shortLegInfantry:

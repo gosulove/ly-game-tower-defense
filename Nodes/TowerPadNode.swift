@@ -1,12 +1,11 @@
 import SpriteKit
 import UIKit
 
-/// 8 個固定圓形石台造塔位節點
+/// 8 個固定圓形造塔位互動節點（精準疊加於 bg_level1_bamboo 手繪圓形石台中心）
 final class TowerPadNode: SKNode {
     let spec: TowerPadSpec
     var builtTower: TowerNode?
 
-    private let baseSprite: SKSpriteNode
     private let glowRing: SKShapeNode
     private let selectionRing: SKShapeNode
     private var rangeCircle: SKShapeNode?
@@ -15,33 +14,31 @@ final class TowerPadNode: SKNode {
 
     init(spec: TowerPadSpec) {
         self.spec = spec
-        self.baseSprite = SKSpriteNode(texture: ProceduralTextureFactory.shared.towerPadTexture())
-        self.baseSprite.size = CGSize(width: 128, height: 92)
 
-        self.glowRing = SKShapeNode(ellipseOf: CGSize(width: 118, height: 80))
-        self.glowRing.strokeColor = UIColor(red: 1.0, green: 0.92, blue: 0.50, alpha: 0.75)
-        self.glowRing.fillColor = .clear
-        self.glowRing.lineWidth = 3.5
+        // 保留底圖手繪圓形石台原貌，僅在空位疊加柔和金色呼吸光環提示可點選造塔
+        self.glowRing = SKShapeNode(ellipseOf: CGSize(width: 146, height: 92))
+        self.glowRing.strokeColor = UIColor(red: 1.0, green: 0.93, blue: 0.52, alpha: 0.85)
+        self.glowRing.fillColor = UIColor(red: 1.0, green: 0.96, blue: 0.72, alpha: 0.12)
+        self.glowRing.lineWidth = 4
 
-        self.selectionRing = SKShapeNode(ellipseOf: CGSize(width: 138, height: 98))
-        self.selectionRing.strokeColor = UIColor(red: 1.0, green: 0.85, blue: 0.24, alpha: 1.0)
-        self.selectionRing.fillColor = UIColor(red: 1.0, green: 0.90, blue: 0.40, alpha: 0.18)
+        self.selectionRing = SKShapeNode(ellipseOf: CGSize(width: 158, height: 102))
+        self.selectionRing.strokeColor = UIColor(red: 1.0, green: 0.86, blue: 0.24, alpha: 1.0)
+        self.selectionRing.fillColor = UIColor(red: 1.0, green: 0.92, blue: 0.42, alpha: 0.22)
         self.selectionRing.lineWidth = 5
         self.selectionRing.isHidden = true
 
         super.init()
         self.position = spec.position
-        self.zPosition = 25
+        // 根據 Y 座標自動調整深度，確保下方防禦塔與單位自然疊在上方前面
+        self.zPosition = 28 + (1000 - spec.position.y) * 0.02
         self.name = "tower_pad_\(spec.id)"
 
-        addChild(baseSprite)
         addChild(glowRing)
         addChild(selectionRing)
 
-        // 空位微弱呼吸光環提示可造塔
         let pulse = SKAction.sequence([
-            SKAction.fadeAlpha(to: 0.25, duration: 1.1),
-            SKAction.fadeAlpha(to: 0.85, duration: 1.1)
+            SKAction.fadeAlpha(to: 0.28, duration: 1.05),
+            SKAction.fadeAlpha(to: 0.92, duration: 1.05)
         ])
         glowRing.run(SKAction.repeatForever(pulse))
     }
@@ -58,7 +55,7 @@ final class TowerPadNode: SKNode {
     func attachTower(_ tower: TowerNode) {
         builtTower?.removeFromParent()
         builtTower = tower
-        tower.position = CGPoint(x: 0, y: 24)
+        tower.position = CGPoint(x: 0, y: -12)
         tower.zPosition = 10
         addChild(tower)
         glowRing.isHidden = true
@@ -79,8 +76,8 @@ final class TowerPadNode: SKNode {
 
         let circle = SKShapeNode(circleOfRadius: tower.stats.range)
         circle.fillColor = UIColor(red: 0.35, green: 0.80, blue: 1.0, alpha: 0.14)
-        circle.strokeColor = UIColor(red: 0.45, green: 0.88, blue: 1.0, alpha: 0.80)
-        circle.lineWidth = 3
+        circle.strokeColor = UIColor(red: 0.48, green: 0.90, blue: 1.0, alpha: 0.85)
+        circle.lineWidth = 3.5
         circle.zPosition = -2
         addChild(circle)
         rangeCircle = circle

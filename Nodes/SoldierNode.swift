@@ -1,7 +1,7 @@
 import SpriteKit
 import UIKit
 
-/// 小盾兵節點（兵營產出與「召喚援軍」主動技能共用）
+/// 小盾兵節點（全面採用高清透明素材 unit_shield_soldier，支援兵營駐守與限時援軍光環）
 final class SoldierNode: SKNode {
     let maxHP: Int
     private(set) var currentHP: Int
@@ -18,7 +18,7 @@ final class SoldierNode: SKNode {
     private let spriteNode: SKSpriteNode
     private let hpBarBg: SKSpriteNode
     private let hpBarFill: SKSpriteNode
-    private let hpWidth: CGFloat = 46
+    private let hpWidth: CGFloat = 48
 
     var onEnemyDamaged: ((EnemyNode, Int, Bool) -> Void)?
 
@@ -38,13 +38,18 @@ final class SoldierNode: SKNode {
 
         let texture = ProceduralTextureFactory.shared.soldierTexture(isReinforcement: isTemporaryReinforcement)
         self.spriteNode = SKSpriteNode(texture: texture)
-        self.spriteNode.size = CGSize(width: 66, height: 70)
+        self.spriteNode.anchorPoint = CGPoint(x: 0.5, y: 0.12)
+        self.spriteNode.size = ProceduralTextureFactory.shared.fittedSize(
+            for: texture,
+            maxWidth: 78,
+            maxHeight: 82
+        )
 
-        self.hpBarBg = SKSpriteNode(color: UIColor(white: 0.12, alpha: 0.8), size: CGSize(width: hpWidth + 4, height: 8))
-        self.hpBarBg.position = CGPoint(x: 0, y: 42)
+        self.hpBarBg = SKSpriteNode(color: UIColor(white: 0.12, alpha: 0.82), size: CGSize(width: hpWidth + 4, height: 8))
+        self.hpBarBg.position = CGPoint(x: 0, y: self.spriteNode.size.height * 0.90 + 8)
         self.hpBarBg.zPosition = 20
 
-        self.hpBarFill = SKSpriteNode(color: UIColor(red: 0.25, green: 0.85, blue: 0.92, alpha: 1), size: CGSize(width: hpWidth, height: 5))
+        self.hpBarFill = SKSpriteNode(color: UIColor(red: 0.25, green: 0.86, blue: 0.94, alpha: 1), size: CGSize(width: hpWidth, height: 5))
         self.hpBarFill.anchorPoint = CGPoint(x: 0, y: 0.5)
         self.hpBarFill.position = CGPoint(x: -hpWidth / 2, y: 0)
         self.hpBarBg.addChild(self.hpBarFill)
@@ -52,6 +57,17 @@ final class SoldierNode: SKNode {
         super.init()
         self.position = rallyPoint
         self.zPosition = 62
+
+        if isTemporaryReinforcement {
+            // 援軍腳下金色光環以區分兵營常駐小盾兵
+            let aura = SKShapeNode(ellipseOf: CGSize(width: 64, height: 24))
+            aura.fillColor = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 0.28)
+            aura.strokeColor = UIColor(red: 1.0, green: 0.90, blue: 0.42, alpha: 0.95)
+            aura.lineWidth = 2.4
+            aura.position = CGPoint(x: 0, y: 4)
+            aura.zPosition = -1
+            addChild(aura)
+        }
 
         addChild(spriteNode)
         addChild(hpBarBg)
@@ -64,7 +80,6 @@ final class SoldierNode: SKNode {
     func update(dt: TimeInterval, enemies: [EnemyNode]) {
         guard !isDead else { return }
 
-        // 限時援軍倒數
         if var remaining = lifetimeRemaining {
             remaining -= dt
             lifetimeRemaining = remaining
@@ -74,14 +89,12 @@ final class SoldierNode: SKNode {
             }
         }
 
-        // 若原本鎖定的敵人陣亡或脫離，清除鎖定
         if let current = engagedEnemy, current.isDead || current.reachedGoal || current.parent == nil {
             engagedEnemy = nil
         }
 
-        // 尚未接敵時，在駐守點附近搜尋可攔截的敵軍
         if engagedEnemy == nil {
-            let aggroRadius: CGFloat = 130
+            let aggroRadius: CGFloat = 135
             if let candidate = enemies
                 .filter({ !$0.isDead && !$0.reachedGoal && ($0.blockingSoldier == nil || $0.blockingSoldier === self) })
                 .filter({ hypot($0.position.x - rallyPoint.x, $0.position.y - rallyPoint.y) <= aggroRadius })
@@ -92,9 +105,8 @@ final class SoldierNode: SKNode {
             }
         }
 
-        // 移動向目標或返回駐守點
         if let enemy = engagedEnemy {
-            let desiredOffset: CGFloat = enemy.position.x >= position.x ? -32 : 32
+            let desiredOffset: CGFloat = enemy.position.x >= position.x ? -34 : 34
             let engagePoint = CGPoint(x: enemy.position.x + desiredOffset, y: enemy.position.y)
             let dist = hypot(engagePoint.x - position.x, engagePoint.y - position.y)
             spriteNode.xScale = enemy.position.x >= position.x ? 1 : -1
@@ -120,7 +132,7 @@ final class SoldierNode: SKNode {
             }
         }
 
-        zPosition = 60 + (960 - position.y) * 0.02
+        zPosition = 60 + (1000 - position.y) * 0.02
     }
 
     func takeDamage(_ amount: Int) {

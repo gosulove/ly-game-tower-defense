@@ -15,6 +15,13 @@ public enum ActiveSkillType: String, CaseIterable, Identifiable {
         }
     }
 
+    public var assetName: String {
+        switch self {
+        case .rollingBoulder: return "skill_rolling_stone"
+        case .summonReinforcements: return "skill_reinforcements"
+        }
+    }
+
     public var shortDescription: String {
         switch self {
         case .rollingBoulder: return "範圍火焰巨石砸擊（120 傷害）"

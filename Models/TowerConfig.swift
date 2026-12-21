@@ -39,6 +39,19 @@ public enum TowerType: String, CaseIterable, Identifiable, Codable {
 
     public var maxLevel: Int { 3 }
 
+    public func assetName(for level: Int) -> String {
+        switch self {
+        case .arrow:
+            return level >= 3 ? "tower_crossbow" : "tower_arrow"
+        case .catapult:
+            return "tower_catapult"
+        case .frost:
+            return "tower_ice"
+        case .barracks:
+            return "tower_barracks"
+        }
+    }
+
     public func stats(for level: Int) -> TowerLevelStats {
         let clamped = max(1, min(maxLevel, level))
         switch self {

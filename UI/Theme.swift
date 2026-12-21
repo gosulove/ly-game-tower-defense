@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 《萌將塔防》古風捲軸配色與共用 UI 元件
+/// 《萌將塔防》古風捲軸配色與共用 UI 元件（全面採用高清 Q 版手繪素材）
 enum AncientTheme {
     static let parchmentLight = Color(red: 0.97, green: 0.93, blue: 0.82)
     static let parchmentMid = Color(red: 0.92, green: 0.85, blue: 0.69)
@@ -89,14 +89,12 @@ struct OrnateWoodButtonStyle: ButtonStyle {
 struct RedWarBannerIcon: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
-            // 旗桿
             RoundedRectangle(cornerRadius: 1.5)
                 .fill(AncientTheme.woodDark)
                 .frame(width: 3, height: 24)
                 .rotationEffect(.degrees(12))
                 .offset(x: 4, y: 0)
 
-            // 紅底金邊戰旗
             Path { path in
                 path.move(to: CGPoint(x: 7, y: 3))
                 path.addLine(to: CGPoint(x: 24, y: 6))
@@ -122,7 +120,7 @@ struct RedWarBannerIcon: View {
     }
 }
 
-/// Q 版主公將軍頭像（支援男將軍 / 女將軍與開心、焦急、勝利表情）
+/// 高清手繪主公頭像（使用 hero_male / hero_female 透明 PNG，附帶開戰、焦急、勝利氣氛標記）
 struct GeneralAvatarView: View {
     let gender: GeneralGender
     var mood: GeneralMood = .cheer
@@ -130,189 +128,90 @@ struct GeneralAvatarView: View {
 
     var body: some View {
         ZStack {
-            // 背景光環
             Circle()
                 .fill(
                     RadialGradient(
                         colors: [
                             mood == .anxious ? Color.red.opacity(0.35) : AncientTheme.goldBright.opacity(0.45),
-                            AncientTheme.parchmentMid
+                            AncientTheme.parchmentLight
                         ],
                         center: .center,
                         startRadius: 4,
                         endRadius: size * 0.55
                     )
                 )
-                .overlay(
-                    Circle()
-                        .strokeBorder(mood == .anxious ? AncientTheme.vermilion : AncientTheme.goldDeep, lineWidth: 3)
+
+            Image(gender.assetName)
+                .resizable()
+                .scaledToFill()
+                .frame(width: size * 1.15, height: size * 1.15, alignment: .top)
+                .offset(y: size * 0.12)
+                .clipShape(Circle())
+
+            Circle()
+                .strokeBorder(
+                    mood == .anxious ? AncientTheme.vermilion : AncientTheme.goldDeep,
+                    lineWidth: 3
                 )
 
-            VStack(spacing: 0) {
-                // 頭盔紅纓 / 鳳翅
-                ZStack {
-                    if gender == .male {
-                        Capsule()
-                            .fill(AncientTheme.vermilion)
-                            .frame(width: size * 0.22, height: size * 0.20)
-                            .offset(y: -size * 0.24)
-                    } else {
-                        HStack(spacing: size * 0.34) {
-                            Capsule()
-                                .fill(Color.white)
-                                .frame(width: size * 0.14, height: size * 0.24)
-                                .rotationEffect(.degrees(-28))
-                            Capsule()
-                                .fill(Color.white)
-                                .frame(width: size * 0.14, height: size * 0.24)
-                                .rotationEffect(.degrees(28))
-                        }
-                        .offset(y: -size * 0.14)
-                    }
-
-                    // 頭盔頂
-                    Circle()
-                        .trim(from: 0.5, to: 1.0)
-                        .fill(gender == .male
-                              ? Color(red: 0.66, green: 0.72, blue: 0.77)
-                              : AncientTheme.vermilion)
-                        .frame(width: size * 0.62, height: size * 0.58)
-                        .overlay(
-                            Circle()
-                                .trim(from: 0.5, to: 1.0)
-                                .stroke(AncientTheme.goldBright, lineWidth: 2)
-                        )
-                        .offset(y: size * 0.04)
-
-                    // 臉蛋
-                    Circle()
-                        .fill(Color(red: 1.0, green: 0.87, blue: 0.76))
-                        .frame(width: size * 0.48, height: size * 0.44)
-                        .offset(y: size * 0.08)
-
-                    // 表情五官
-                    VStack(spacing: size * 0.05) {
-                        HStack(spacing: size * 0.13) {
-                            eyeView
-                            eyeView
-                        }
-                        mouthView
-                    }
-                    .offset(y: size * 0.10)
-
-                    // 焦急汗滴
-                    if mood == .anxious {
-                        Image(systemName: "drop.fill")
-                            .font(.system(size: size * 0.16))
-                            .foregroundColor(AncientTheme.frostBlue)
-                            .offset(x: size * 0.24, y: -size * 0.02)
-                    }
-                }
+            if mood == .anxious {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: size * 0.24, weight: .bold))
+                    .foregroundColor(AncientTheme.vermilion)
+                    .padding(3)
+                    .background(Circle().fill(Color.white))
+                    .offset(x: size * 0.34, y: -size * 0.34)
+            } else if mood == .victory {
+                Image(systemName: "sparkles")
+                    .font(.system(size: size * 0.24, weight: .bold))
+                    .foregroundColor(AncientTheme.goldBright)
+                    .shadow(color: AncientTheme.woodDark, radius: 1)
+                    .offset(x: size * 0.34, y: -size * 0.34)
             }
         }
         .frame(width: size, height: size)
     }
-
-    @ViewBuilder
-    private var eyeView: some View {
-        switch mood {
-        case .victory:
-            Text("^")
-                .font(.system(size: size * 0.16, weight: .black))
-                .foregroundColor(AncientTheme.inkBrown)
-        case .anxious:
-            Circle()
-                .fill(AncientTheme.inkBrown)
-                .frame(width: size * 0.09, height: size * 0.09)
-        case .cheer:
-            Circle()
-                .fill(AncientTheme.inkBrown)
-                .frame(width: size * 0.08, height: size * 0.08)
-        }
-    }
-
-    @ViewBuilder
-    private var mouthView: some View {
-        switch mood {
-        case .anxious:
-            Capsule()
-                .fill(AncientTheme.vermilion)
-                .frame(width: size * 0.12, height: size * 0.07)
-        case .victory, .cheer:
-            Capsule()
-                .fill(AncientTheme.vermilion.opacity(0.85))
-                .frame(width: size * 0.14, height: size * 0.06)
-        }
-    }
 }
 
-/// 諸葛亮（萌萌軍師）頭像 + 揮羽扇動態
+/// 高清手繪諸葛亮（萌萌軍師）頭像（使用 advisor_zhuge 透明 PNG，施放主動技能時伴隨搖扇微傾動畫）
 struct ZhugeLiangAvatarView: View {
     var isWavingFan: Bool = false
     var size: CGFloat = 68
 
-    @State private var fanAngle: Double = -18
+    @State private var waveTilt: Double = -6
 
     var body: some View {
         ZStack {
             Circle()
                 .fill(
                     RadialGradient(
-                        colors: [Color(red: 0.85, green: 0.94, blue: 1.0), AncientTheme.parchmentLight],
+                        colors: [
+                            isWavingFan ? AncientTheme.goldBright.opacity(0.60) : Color(red: 0.85, green: 0.94, blue: 1.0),
+                            AncientTheme.parchmentLight
+                        ],
                         center: .center,
                         startRadius: 4,
-                        endRadius: size * 0.55
+                        endRadius: size * 0.56
                     )
                 )
-                .overlay(
-                    Circle()
-                        .strokeBorder(AncientTheme.jadeGreen, lineWidth: 3)
-                )
 
-            // 綸巾（藍色古風軍師帽）
-            VStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color(red: 0.28, green: 0.44, blue: 0.62))
-                    .frame(width: size * 0.46, height: size * 0.24)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6)
-                            .stroke(AncientTheme.goldBright, lineWidth: 1.5)
-                    )
-                    .offset(y: size * 0.04)
+            Image("advisor_zhuge")
+                .resizable()
+                .scaledToFit()
+                .frame(width: size * 0.96, height: size * 0.96)
+                .rotationEffect(.degrees(isWavingFan ? waveTilt : 0))
+                .offset(y: size * 0.04)
+                .clipShape(Circle())
 
-                // 微笑臉龐與小鬍子
-                ZStack {
-                    Circle()
-                        .fill(Color(red: 1.0, green: 0.87, blue: 0.76))
-                        .frame(width: size * 0.46, height: size * 0.44)
-
-                    VStack(spacing: size * 0.04) {
-                        HStack(spacing: size * 0.12) {
-                            Circle().fill(AncientTheme.inkBrown).frame(width: size * 0.07, height: size * 0.07)
-                            Circle().fill(AncientTheme.inkBrown).frame(width: size * 0.07, height: size * 0.07)
-                        }
-                        // 小鬍鬚
-                        Capsule()
-                            .fill(AncientTheme.inkBrown)
-                            .frame(width: size * 0.14, height: size * 0.04)
-                    }
-                }
-            }
-
-            // 羽扇（釋放技能時揮動閃現）
-            Image(systemName: "leaf.fill")
-                .font(.system(size: size * 0.30, weight: .bold))
-                .foregroundColor(.white)
-                .shadow(color: AncientTheme.goldDeep.opacity(0.8), radius: 2, x: 0, y: 1)
-                .rotationEffect(.degrees(isWavingFan ? fanAngle : -12), anchor: .bottomLeading)
-                .offset(x: size * 0.28, y: size * 0.08)
-                .onAppear {
-                    guard isWavingFan else { return }
-                    withAnimation(.easeInOut(duration: 0.25).repeatForever(autoreverses: true)) {
-                        fanAngle = 24
-                    }
-                }
+            Circle()
+                .strokeBorder(isWavingFan ? AncientTheme.goldBright : AncientTheme.jadeGreen, lineWidth: 3)
         }
         .frame(width: size, height: size)
+        .onAppear {
+            guard isWavingFan else { return }
+            withAnimation(.easeInOut(duration: 0.28).repeatForever(autoreverses: true)) {
+                waveTilt = 7
+            }
+        }
     }
 }

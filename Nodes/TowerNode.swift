@@ -1,7 +1,7 @@
 import SpriteKit
 import UIKit
 
-/// 防禦塔節點（支援箭塔／諸葛連弩、投石塔、寒冰塔、兵營與 1～3 級升級）
+/// 防禦塔節點（全面採用高清透明手繪素材：tower_arrow、tower_crossbow、tower_catapult、tower_ice、tower_barracks）
 final class TowerNode: SKNode {
     let padSpec: TowerPadSpec
     let towerType: TowerType
@@ -13,6 +13,7 @@ final class TowerNode: SKNode {
     private(set) var barracksSoldiers: [SoldierNode] = []
 
     private let spriteNode: SKSpriteNode
+    private let levelBadgeNode: SKNode
     private let levelBadgeLabel: SKLabelNode
 
     init(padSpec: TowerPadSpec, type: TowerType) {
@@ -22,21 +23,32 @@ final class TowerNode: SKNode {
 
         let texture = ProceduralTextureFactory.shared.towerTexture(type: type, level: 1)
         self.spriteNode = SKSpriteNode(texture: texture)
-        self.spriteNode.size = CGSize(width: 122, height: 136)
+        self.spriteNode.anchorPoint = CGPoint(x: 0.5, y: 0.14)
+        self.spriteNode.size = Self.targetSize(for: type, level: 1, texture: texture)
+
+        self.levelBadgeNode = SKNode()
+        self.levelBadgeNode.position = CGPoint(x: 0, y: -26)
+        self.levelBadgeNode.zPosition = 16
+
+        let badgePill = SKShapeNode(rectOf: CGSize(width: 58, height: 22), cornerRadius: 11)
+        badgePill.fillColor = UIColor(red: 0.28, green: 0.16, blue: 0.08, alpha: 0.82)
+        badgePill.strokeColor = UIColor(red: 0.98, green: 0.82, blue: 0.30, alpha: 0.9)
+        badgePill.lineWidth = 1.8
+        self.levelBadgeNode.addChild(badgePill)
 
         self.levelBadgeLabel = SKLabelNode(fontNamed: "AvenirNext-Bold")
-        self.levelBadgeLabel.fontSize = 18
+        self.levelBadgeLabel.fontSize = 15
         self.levelBadgeLabel.fontColor = UIColor(red: 1.0, green: 0.88, blue: 0.30, alpha: 1)
-        self.levelBadgeLabel.position = CGPoint(x: 0, y: -56)
-        self.levelBadgeLabel.zPosition = 12
+        self.levelBadgeLabel.verticalAlignmentMode = .center
         self.levelBadgeLabel.text = "★"
+        self.levelBadgeNode.addChild(self.levelBadgeLabel)
 
         super.init()
         addChild(spriteNode)
-        addChild(levelBadgeLabel)
+        addChild(levelBadgeNode)
 
         // 建造落成彈性動畫
-        setScale(0.3)
+        setScale(0.35)
         run(SKAction.sequence([
             SKAction.scale(to: 1.08, duration: 0.14),
             SKAction.scale(to: 1.0, duration: 0.10)
@@ -47,12 +59,39 @@ final class TowerNode: SKNode {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// 升級防禦塔（Lv1 -> Lv2 -> Lv3 含諸葛連弩外觀與數值切換）
+    private static func targetSize(for type: TowerType, level: Int, texture: SKTexture) -> CGSize {
+        let levelBoost: CGFloat = level == 1 ? 1.0 : (level == 2 ? 1.06 : 1.12)
+        let baseMaxW: CGFloat
+        let baseMaxH: CGFloat
+        switch type {
+        case .arrow:
+            baseMaxW = level >= 3 ? 164 : 148
+            baseMaxH = level >= 3 ? 164 : 182
+        case .catapult:
+            baseMaxW = 166
+            baseMaxH = 166
+        case .frost:
+            baseMaxW = 164
+            baseMaxH = 176
+        case .barracks:
+            baseMaxW = 174
+            baseMaxH = 148
+        }
+        return ProceduralTextureFactory.shared.fittedSize(
+            for: texture,
+            maxWidth: baseMaxW * levelBoost,
+            maxHeight: baseMaxH * levelBoost
+        )
+    }
+
+    /// 升級防禦塔（Lv1 -> Lv2 -> Lv3 箭塔切換為諸葛連弩高清貼圖）
     func upgrade() {
         guard level < towerType.maxLevel else { return }
         level += 1
         stats = towerType.stats(for: level)
-        spriteNode.texture = ProceduralTextureFactory.shared.towerTexture(type: towerType, level: level)
+        let nextTexture = ProceduralTextureFactory.shared.towerTexture(type: towerType, level: level)
+        spriteNode.texture = nextTexture
+        spriteNode.size = Self.targetSize(for: towerType, level: level, texture: nextTexture)
         levelBadgeLabel.text = String(repeating: "★", count: level)
 
         // 升級閃光彈跳
@@ -61,7 +100,6 @@ final class TowerNode: SKNode {
             SKAction.scale(to: 1.0, duration: 0.12)
         ]))
 
-        // 兵營升級時重整小盾兵數值與數量
         if towerType == .barracks {
             removeAllSoldiers()
         }
@@ -83,7 +121,6 @@ final class TowerNode: SKNode {
         guard attackTimer <= 0 else { return }
 
         let origin = padSpec.position
-        // 優先鎖定射程內最接近城門的敵軍
         let candidates = enemies.filter { enemy in
             guard !enemy.isDead && !enemy.reachedGoal else { return false }
             let dist = hypot(enemy.position.x - origin.x, enemy.position.y - origin.y)
@@ -97,7 +134,7 @@ final class TowerNode: SKNode {
         attackTimer = stats.attackInterval
         playFireRecoil()
 
-        let launchOrigin = CGPoint(x: origin.x, y: origin.y + 42)
+        let launchOrigin = CGPoint(x: origin.x, y: origin.y + 68)
 
         switch towerType {
         case .arrow:
@@ -187,7 +224,6 @@ final class TowerNode: SKNode {
         sceneRoot.addChild(soldier)
         onSpawnSoldier(soldier)
 
-        // 若初次建造一次補齊前 2 名士兵，陣亡補兵間隔 5 秒
         barracksRespawnTimer = barracksSoldiers.count < targetCount ? 0.35 : 5.0
     }
 

@@ -90,16 +90,25 @@ struct ResultModalView: View {
                             .foregroundColor(AncientTheme.parchmentLight)
                     }
 
-                    // 歡呼角色群像（對齊 05_level1_victory.jpg：男將軍、諸葛亮、女將軍）
+                    // 歡呼角色群像（使用高清透明立繪：男將軍、諸葛亮、女將軍）
                     if isVictory {
                         ZStack(alignment: .topTrailing) {
-                            HStack(spacing: 16) {
-                                GeneralAvatarView(gender: .male, mood: .victory, size: 78)
-                                ZhugeLiangAvatarView(isWavingFan: true, size: 72)
-                                    .offset(y: -10)
-                                GeneralAvatarView(gender: .female, mood: .victory, size: 78)
+                            HStack(alignment: .bottom, spacing: 6) {
+                                Image("hero_male")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(height: 122)
+                                Image("advisor_zhuge")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(height: 108)
+                                    .offset(y: -8)
+                                Image("hero_female")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(height: 122)
                             }
-                            .padding(.top, 22)
+                            .padding(.top, 18)
 
                             Text("大獲全勝！")
                                 .font(.system(size: 13, weight: .heavy, design: .rounded))
@@ -111,9 +120,9 @@ struct ResultModalView: View {
                                         .fill(Color.white)
                                         .overlay(Capsule().stroke(AncientTheme.inkBrown, lineWidth: 1.8))
                                 )
-                                .offset(x: 8, y: 0)
+                                .offset(x: 6, y: 0)
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 2)
                     }
 
                     // 戰報捲軸卡片
@@ -138,27 +147,32 @@ struct ResultModalView: View {
                                     .font(.system(size: 15, weight: .heavy, design: .rounded))
                                     .foregroundColor(AncientTheme.woodMedium)
 
-                                HStack(spacing: 24) {
-                                    HStack(spacing: 6) {
+                                HStack(spacing: 16) {
+                                    Image("item_treasure_chest")
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: 52, height: 52)
+
+                                    HStack(spacing: 5) {
                                         Image(systemName: "dollarsign.circle.fill")
-                                            .font(.system(size: 24))
+                                            .font(.system(size: 22))
                                             .foregroundColor(AncientTheme.goldDeep)
                                         Text("+\(Level1Config.victoryRewardGold)")
-                                            .font(.system(size: 20, weight: .heavy, design: .rounded))
+                                            .font(.system(size: 19, weight: .heavy, design: .rounded))
                                             .foregroundColor(AncientTheme.inkBrown)
                                     }
 
-                                    HStack(spacing: 6) {
+                                    HStack(spacing: 5) {
                                         Image(systemName: "rosette")
-                                            .font(.system(size: 24))
+                                            .font(.system(size: 22))
                                             .foregroundColor(AncientTheme.jadeGreen)
                                         Text("徽章 +\(Level1Config.victoryRewardBadges)")
-                                            .font(.system(size: 20, weight: .heavy, design: .rounded))
+                                            .font(.system(size: 19, weight: .heavy, design: .rounded))
                                             .foregroundColor(AncientTheme.inkBrown)
                                     }
                                 }
                                 .padding(.vertical, 8)
-                                .padding(.horizontal, 20)
+                                .padding(.horizontal, 16)
                                 .background(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                                         .fill(AncientTheme.parchmentMid.opacity(0.75))

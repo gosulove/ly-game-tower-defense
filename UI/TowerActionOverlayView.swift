@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 造塔位互動面板（空位顯示 4 種防禦塔建造選單；已有塔位顯示升級與出售選單）
+/// 造塔位互動面板（使用真實高清透明防禦塔 PNG：箭塔、投石塔、寒冰塔、兵營與諸葛連弩升級預覽）
 struct TowerActionOverlayView: View {
     let selectedPad: SelectedPadInfo
     let currentGold: Int
@@ -48,7 +48,7 @@ struct TowerActionOverlayView: View {
             .padding(14)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(AncientTheme.parchmentLight)
+                    .fill(AncientTheme.parchmentLight.opacity(0.97))
                     .overlay(
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
                             .strokeBorder(AncientTheme.goldDeep, lineWidth: 3)
@@ -56,7 +56,7 @@ struct TowerActionOverlayView: View {
                     .shadow(color: AncientTheme.inkBrown.opacity(0.4), radius: 10, x: 0, y: 4)
             )
             .padding(.horizontal, 14)
-            .padding(.bottom, 108)
+            .padding(.bottom, 112)
         }
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
@@ -68,15 +68,12 @@ struct TowerActionOverlayView: View {
                 Button {
                     onBuild(type)
                 } label: {
-                    VStack(spacing: 5) {
-                        ZStack {
-                            Circle()
-                                .fill(towerAccentColor(type).opacity(affordable ? 0.22 : 0.08))
-                                .frame(width: 44, height: 44)
-                            Image(systemName: towerSymbol(type))
-                                .font(.system(size: 21, weight: .bold))
-                                .foregroundColor(affordable ? towerAccentColor(type) : .gray)
-                        }
+                    VStack(spacing: 4) {
+                        Image(type.assetName(for: 1))
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 56, height: 56)
+                            .opacity(affordable ? 1.0 : 0.45)
 
                         Text(type.baseName)
                             .font(.system(size: 13, weight: .heavy, design: .rounded))
@@ -102,7 +99,7 @@ struct TowerActionOverlayView: View {
                     .frame(maxWidth: .infinity)
                     .background(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(affordable ? AncientTheme.parchmentMid.opacity(0.65) : Color.gray.opacity(0.14))
+                            .fill(affordable ? AncientTheme.parchmentMid.opacity(0.68) : Color.gray.opacity(0.14))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                                     .stroke(affordable ? AncientTheme.woodLight : Color.gray.opacity(0.4), lineWidth: 1.5)
@@ -117,13 +114,18 @@ struct TowerActionOverlayView: View {
 
     private var manageTowerBar: some View {
         HStack(spacing: 12) {
-            if let nextStats = selectedPad.nextLevelStats,
+            if let towerType = selectedPad.towerType,
+               let nextStats = selectedPad.nextLevelStats,
                let cost = selectedPad.currentStats?.upgradeCost {
                 let affordable = currentGold >= cost
                 Button(action: onUpgrade) {
                     HStack(spacing: 8) {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 22))
+                        Image(towerType.assetName(for: selectedPad.towerLevel + 1))
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 42, height: 42)
+                            .background(Circle().fill(Color.white.opacity(0.22)))
+
                         VStack(alignment: .leading, spacing: 2) {
                             Text("升級：\(nextStats.displayName)")
                                 .font(.system(size: 14, weight: .heavy, design: .rounded))
@@ -132,8 +134,8 @@ struct TowerActionOverlayView: View {
                         }
                     }
                     .foregroundColor(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
                     .frame(maxWidth: .infinity)
                     .background(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -147,15 +149,19 @@ struct TowerActionOverlayView: View {
                 .disabled(!affordable)
                 .buttonStyle(.plain)
             } else {
-                HStack(spacing: 6) {
-                    Image(systemName: "crown.fill")
-                        .foregroundColor(AncientTheme.goldDeep)
+                HStack(spacing: 8) {
+                    if let towerType = selectedPad.towerType {
+                        Image(towerType.assetName(for: selectedPad.towerLevel))
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 38, height: 38)
+                    }
                     Text("已達最高階")
                         .font(.system(size: 14, weight: .heavy, design: .rounded))
                         .foregroundColor(AncientTheme.inkBrown)
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
                 .background(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -163,7 +169,6 @@ struct TowerActionOverlayView: View {
                 )
             }
 
-            // 出售按鈕
             Button(action: onSell) {
                 VStack(spacing: 2) {
                     Text("出售")
@@ -174,7 +179,7 @@ struct TowerActionOverlayView: View {
                 }
                 .foregroundColor(.white)
                 .padding(.horizontal, 18)
-                .padding(.vertical, 9)
+                .padding(.vertical, 10)
                 .background(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(AncientTheme.vermilion)
@@ -185,24 +190,6 @@ struct TowerActionOverlayView: View {
                 )
             }
             .buttonStyle(.plain)
-        }
-    }
-
-    private func towerSymbol(_ type: TowerType) -> String {
-        switch type {
-        case .arrow: return "arrow.up.right.circle.fill"
-        case .catapult: return "burst.fill"
-        case .frost: return "snowflake"
-        case .barracks: return "shield.fill"
-        }
-    }
-
-    private func towerAccentColor(_ type: TowerType) -> Color {
-        switch type {
-        case .arrow: return Color(red: 0.72, green: 0.36, blue: 0.14)
-        case .catapult: return AncientTheme.vermilion
-        case .frost: return Color(red: 0.18, green: 0.56, blue: 0.80)
-        case .barracks: return AncientTheme.jadeGreen
         }
     }
 }

@@ -255,28 +255,18 @@ struct BattleHUDView: View {
         } label: {
             VStack(spacing: 3) {
                 ZStack {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: skill == .rollingBoulder
-                                    ? [Color(red: 1.0, green: 0.52, blue: 0.15), Color(red: 0.56, green: 0.18, blue: 0.08)]
-                                    : [Color(red: 0.96, green: 0.78, blue: 0.28), AncientTheme.woodMedium],
-                                center: .center,
-                                startRadius: 4,
-                                endRadius: 30
-                            )
-                        )
+                    Image(skill.assetName)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 62, height: 62)
+                        .clipShape(Circle())
                         .overlay(
                             Circle()
                                 .strokeBorder(
-                                    isTargeting ? Color.white : (isReady ? AncientTheme.goldBright : Color.gray),
-                                    lineWidth: isTargeting ? 3.5 : 2.8
+                                    isTargeting ? Color.white : (isReady ? AncientTheme.goldBright : Color.gray.opacity(0.8)),
+                                    lineWidth: isTargeting ? 3.5 : 2.5
                                 )
                         )
-
-                    Image(systemName: skill == .rollingBoulder ? "flame.circle.fill" : "shield.lefthalf.filled")
-                        .font(.system(size: 27, weight: .bold))
-                        .foregroundColor(skill == .rollingBoulder ? Color(red: 1.0, green: 0.92, blue: 0.65) : AncientTheme.parchmentLight)
 
                     if !isReady {
                         Circle()
@@ -287,7 +277,7 @@ struct BattleHUDView: View {
                             .monospacedDigit()
                     }
                 }
-                .frame(width: 58, height: 58)
+                .frame(width: 62, height: 62)
                 .shadow(color: isTargeting ? AncientTheme.goldBright : .clear, radius: 8)
 
                 Text(skill.displayName)

@@ -66,85 +66,87 @@ public enum Level1Config {
     public static let victoryRewardGold = 300
     public static let victoryRewardBadges = 1
 
-    /// 邏輯場景尺寸（含左右出血區，搭配 aspectFill 適配 iPhone 9:19.5 與 iPad 3:4 豎屏）
-    public static let sceneSize = CGSize(width: 1440, height: 1920)
-    /// 核心可玩安全區寬度（所有路徑與 8 座造塔位皆位於 x ∈ [-380, +380]）
-    public static let safePlayableHalfWidth: CGFloat = 380
+    /// 邏輯場景尺寸（中央 1125×2000 為原圖 bg_level1_bamboo，左右各延伸 187.5pt 出血區適配 iPad 豎屏）
+    public static let sceneSize = CGSize(width: 1500, height: 2000)
+    /// 原圖尺寸（1125×2000，標準 9:16）
+    public static let mapArtworkSize = CGSize(width: 1125, height: 2000)
+    /// 核心可玩安全區半寬（所有 8 座造塔位與行軍路線均落於 iPhone 9:19.5 可見範圍內）
+    public static let safePlayableHalfWidth: CGFloat = 420
 
-    /// 左上竹林關口 → S 形山道 → 跨溪木橋 → 底部中央城門
-    /// 座標原點為場景中心 (0, 0)
+    /// 精準對齊 bg_level1_bamboo (1125×2000) 泥土山道的 S 形行軍路線
+    /// 轉換公式：sx = px - 562.5, sy = 1000 - py
     public static let roadWaypoints: [CGPoint] = [
-        CGPoint(x: -245, y: 515),   // 竹林關口出兵點
-        CGPoint(x: -140, y: 410),
-        CGPoint(x: -25,  y: 350),
-        CGPoint(x: 155,  y: 325),
-        CGPoint(x: 270,  y: 255),   // 上方右彎
-        CGPoint(x: 265,  y: 165),
-        CGPoint(x: 165,  y: 95),
-        CGPoint(x: 55,   y: 35),    // 跨溪木橋北端
-        CGPoint(x: -45,  y: -30),   // 跨溪木橋南端
-        CGPoint(x: -185, y: -115),
-        CGPoint(x: -275, y: -215),  // 下方左彎
-        CGPoint(x: -245, y: -335),
-        CGPoint(x: -115, y: -425),
-        CGPoint(x: 35,   y: -510),
-        CGPoint(x: 115,  y: -600),
-        CGPoint(x: 145,  y: -690)   // 底部中央偏右城門
+        CGPoint(x: -307.5, y: 480),   // 竹林關口出兵門洞
+        CGPoint(x: -197.5, y: 395),
+        CGPoint(x: -107.5, y: 325),
+        CGPoint(x: 77.5,   y: 295),
+        CGPoint(x: 262.5,  y: 255),
+        CGPoint(x: 342.5,  y: 175),   // 上方右彎頂點
+        CGPoint(x: 292.5,  y: 95),
+        CGPoint(x: 182.5,  y: 45),
+        CGPoint(x: 72.5,   y: 5),     // 跨溪木橋中央
+        CGPoint(x: -42.5,  y: -75),
+        CGPoint(x: -222.5, y: -150),
+        CGPoint(x: -337.5, y: -245),
+        CGPoint(x: -342.5, y: -340),  // 下方左彎頂點
+        CGPoint(x: -187.5, y: -405),
+        CGPoint(x: -32.5,  y: -480),
+        CGPoint(x: 22.5,   y: -580),
+        CGPoint(x: 122.5,  y: -660)   // 底部城門入口
     ]
 
-    /// 木橋位置與旋轉角度（供地圖與裝飾渲染使用）
-    public static let bridgeCenter = CGPoint(x: 8, y: 4)
-    public static let bridgeAngle: CGFloat = 0.56
+    /// 木橋中央座標（供主動技能無敵軍時預設施放點）
+    public static let bridgeCenter = CGPoint(x: 72.5, y: 5)
 
-    /// 沿途 8 個固定圓形造塔位（均勻覆蓋上段、右彎、橋頭、下段與城門要衝）
+    /// 精準對齊 bg_level1_bamboo 圓形石台的 8 個固定造塔位
     public static let towerPads: [TowerPadSpec] = [
-        // 0: 上方中右（監控竹林關口出兵與上段直線）
+        // 0: 上方中右圓盤 (px=585, py=608)
         TowerPadSpec(
             id: 0,
-            position: CGPoint(x: 10, y: 465),
-            rallyPoint: CGPoint(x: -25, y: 350)
+            position: CGPoint(x: 22.5, y: 392),
+            rallyPoint: CGPoint(x: -2.5, y: 295)
         ),
-        // 1: 左上彎內側（覆蓋關口下坡）
+        // 1: 左上彎內側圓盤 (px=272, py=712)
         TowerPadSpec(
             id: 1,
-            position: CGPoint(x: -235, y: 290),
-            rallyPoint: CGPoint(x: -125, y: 395)
+            position: CGPoint(x: -290.5, y: 288),
+            rallyPoint: CGPoint(x: -172.5, y: 365)
         ),
-        // 2: 上右彎內側（覆蓋右彎與入橋前）
+        // 2: 上右彎內側圓盤 (px=726, py=822)
         TowerPadSpec(
             id: 2,
-            position: CGPoint(x: 120, y: 205),
-            rallyPoint: CGPoint(x: 235, y: 205)
+            position: CGPoint(x: 163.5, y: 178),
+            rallyPoint: CGPoint(x: 317.5, y: 175)
         ),
-        // 3: 溪流南岸左側（俯瞰木橋與橋頭出口）
+        // 3: 溪流南岸左側圓盤 (px=360, py=1035)
         TowerPadSpec(
             id: 3,
-            position: CGPoint(x: -190, y: 15),
-            rallyPoint: CGPoint(x: -75, y: -50)
+            position: CGPoint(x: -202.5, y: -35),
+            rallyPoint: CGPoint(x: -87.5, y: -95)
         ),
-        // 4: 溪流南岸正中（橋下核心輸出與減速要點）
+        // 4: 木橋正南圓盤 (px=615, py=1185)
         TowerPadSpec(
             id: 4,
-            position: CGPoint(x: 55, y: -155),
-            rallyPoint: CGPoint(x: -95, y: -65)
+            position: CGPoint(x: 52.5, y: -185),
+            rallyPoint: CGPoint(x: -107.5, y: -105)
         ),
-        // 5: 下方左彎內側（兵營攔截絕佳點）
+        // 5: 下方左彎內側圓盤 (px=416, py=1282)
         TowerPadSpec(
             id: 5,
-            position: CGPoint(x: -115, y: -265),
-            rallyPoint: CGPoint(x: -245, y: -275)
+            position: CGPoint(x: -146.5, y: -282),
+            rallyPoint: CGPoint(x: -332.5, y: -295)
         ),
-        // 6: 下方中右（城門前雙面火力）
+        // 6: 下方中右圓盤 (px=698, py=1412)
         TowerPadSpec(
             id: 6,
-            position: CGPoint(x: 115, y: -380),
-            rallyPoint: CGPoint(x: -20, y: -475)
+            position: CGPoint(x: 135.5, y: -412),
+            rallyPoint: CGPoint(x: -47.5, y: -485)
         ),
-        // 7: 底部左側（最後一道防線）
+        // 7: 底部左側最後防線圓盤 (px=386, py=1528)
         TowerPadSpec(
             id: 7,
-            position: CGPoint(x: -145, y: -535),
-            rallyPoint: CGPoint(x: 50, y: -530)
+            position: CGPoint(x: -176.5, y: -528),
+            rallyPoint: CGPoint(x: -37.5, y: -500)
         )
     ]
 
