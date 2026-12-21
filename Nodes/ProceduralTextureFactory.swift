@@ -47,6 +47,8 @@ final class ProceduralTextureFactory {
         switch type {
         case .shortLegInfantry:
             return namedTexture("enemy_infantry_idle")
+        case .maskedBandit:
+            return namedTexture("enemy_ninja_idle")
         default:
             return enemyTexture(type: type)
         }
@@ -56,6 +58,8 @@ final class ProceduralTextureFactory {
         switch type {
         case .shortLegInfantry:
             return (1...4).map { namedTexture("enemy_infantry_walk_\($0)") }
+        case .maskedBandit:
+            return (1...4).map { namedTexture("enemy_ninja_walk_\($0)") }
         default:
             return nil
         }
@@ -65,6 +69,8 @@ final class ProceduralTextureFactory {
         switch type {
         case .shortLegInfantry:
             return (1...3).map { namedTexture("enemy_infantry_attack_\($0)") }
+        case .maskedBandit:
+            return (1...3).map { namedTexture("enemy_ninja_attack_\($0)") }
         default:
             return nil
         }

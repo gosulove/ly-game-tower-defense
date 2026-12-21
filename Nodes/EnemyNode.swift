@@ -2,7 +2,7 @@ import SpriteKit
 import UIKit
 
 /// 敵軍單位節點
-/// - 短腿步兵：使用 SKAction.animate 播放真實 4 幀走路、待機與 3 幀重砸攻擊序列幀（命中幀同步觸發扣血與火花）
+/// - 短腿步兵與忍者（蒙面盜賊）：使用 SKAction.animate 播放真實 4 幀走路、待機與 3 幀攻擊序列幀（命中幀同步觸發扣血、閃白、火花與音效）
 /// - 其他敵軍：保留現有高清手繪單圖 Q 版搖擺走路、腳底揚塵、近戰刀光與受擊後仰回饋
 final class EnemyNode: SKNode {
     let enemyType: EnemyType
@@ -28,7 +28,7 @@ final class EnemyNode: SKNode {
     private var dustTimer: TimeInterval = 0
     private var currentFacingScale: CGFloat = 1.0
 
-    // 多幀序列幀（短腿步兵啟用，其他兵種為 nil）
+    // 多幀序列幀（短腿步兵與忍者啟用，其他兵種為 nil）
     private let idleTexture: SKTexture
     private let walkTextures: [SKTexture]?
     private let attackTextures: [SKTexture]?
@@ -59,9 +59,10 @@ final class EnemyNode: SKNode {
         self.spriteNode = SKSpriteNode(texture: initialTexture)
 
         if self.walkTextures != nil {
-            // 短腿步兵序列幀統一為 360×360 畫布與對齊基準線
+            // 短腿步兵與忍者序列幀統一為 360×360 畫布與對齊基準線
+            let dim: CGFloat = (type == .maskedBandit) ? 100 : 102
             self.spriteNode.anchorPoint = CGPoint(x: 0.5, y: 0.08)
-            self.spriteNode.size = CGSize(width: 102, height: 102)
+            self.spriteNode.size = CGSize(width: dim, height: dim)
         } else {
             self.spriteNode.anchorPoint = CGPoint(x: 0.5, y: 0.12)
             let maxDim: CGFloat
@@ -332,16 +333,20 @@ final class EnemyNode: SKNode {
         isWalkingAnimActive = true
 
         if let frames = walkTextures {
-            // 短腿步兵：播放真實 4 幀邁步序列幀 + 極微幅步伐彈性
+            // 短腿步兵 / 忍者：播放真實 4 幀邁步序列幀 + 極微幅步伐彈性
+            let isAgileNinja = (enemyType == .maskedBandit)
+            let frameDur: TimeInterval = isAgileNinja ? 0.085 : 0.115
+            let bobHeight: CGFloat = isAgileNinja ? 3.0 : 3.5
+
             spriteNode.removeAction(forKey: "frameAnim")
             spriteNode.zRotation = 0
             spriteNode.setScale(1.0)
-            let walkAction = SKAction.animate(with: frames, timePerFrame: 0.115, resize: false, restore: false)
+            let walkAction = SKAction.animate(with: frames, timePerFrame: frameDur, resize: false, restore: false)
             spriteNode.run(SKAction.repeatForever(walkAction), withKey: "frameAnim")
 
             let bob = SKAction.sequence([
-                SKAction.moveTo(y: 3.5, duration: 0.115),
-                SKAction.moveTo(y: 0.0, duration: 0.115)
+                SKAction.moveTo(y: bobHeight, duration: frameDur),
+                SKAction.moveTo(y: 0.0, duration: frameDur)
             ])
             spriteNode.run(SKAction.repeatForever(bob), withKey: "walkCycle")
             return
@@ -421,31 +426,37 @@ final class EnemyNode: SKNode {
         ]))
     }
 
-    /// 短腿步兵真實 3 幀重砸攻擊：蓄力 (attack_1) → 重砸命中 (attack_2 同步扣血/火花/音效) → 收招 (attack_3)
+    /// 短腿步兵（重砸）與忍者（雙刀揮砍）真實 3 幀攻擊：蓄力 (attack_1) → 命中 (attack_2 同步扣血/火花/音效) → 收招 (attack_3)
     private func performFrameAttack(against blocker: SoldierNode) {
         guard let frames = attackTextures, frames.count == 3 else { return }
         isPerformingFrameAttack = true
         spriteNode.removeAction(forKey: "frameAnim")
 
+        let isAgileNinja = (enemyType == .maskedBandit)
+        let windupDur: TimeInterval = isAgileNinja ? 0.095 : 0.13
+        let strikeDur: TimeInterval = isAgileNinja ? 0.125 : 0.15
+        let recoverDur: TimeInterval = isAgileNinja ? 0.105 : 0.13
+        let lungeDist: CGFloat = isAgileNinja ? 17 : 14
+
         let dx = blocker.position.x - position.x
         let dy = blocker.position.y - position.y
         let len = max(1, hypot(dx, dy))
-        let lungeX = (dx / len) * 14
-        let lungeY = (dy / len) * 14
+        let lungeX = (dx / len) * lungeDist
+        let lungeY = (dy / len) * lungeDist
 
-        let frameWindup = SKAction.animate(with: [frames[0]], timePerFrame: 0.13, resize: false, restore: false)
-        let frameSmash  = SKAction.animate(with: [frames[1]], timePerFrame: 0.15, resize: false, restore: false)
-        let frameRecover = SKAction.animate(with: [frames[2]], timePerFrame: 0.13, resize: false, restore: false)
+        let frameWindup = SKAction.animate(with: [frames[0]], timePerFrame: windupDur, resize: false, restore: false)
+        let frameStrike = SKAction.animate(with: [frames[1]], timePerFrame: strikeDur, resize: false, restore: false)
+        let frameRecover = SKAction.animate(with: [frames[2]], timePerFrame: recoverDur, resize: false, restore: false)
 
         flipContainer.removeAction(forKey: "meleeLunge")
         flipContainer.run(SKAction.sequence([
-            SKAction.move(to: CGPoint(x: -lungeX * 0.25, y: -lungeY * 0.25), duration: 0.12),
-            SKAction.move(to: CGPoint(x: lungeX, y: lungeY), duration: 0.08),
-            SKAction.wait(forDuration: 0.08),
-            SKAction.move(to: .zero, duration: 0.13)
+            SKAction.move(to: CGPoint(x: -lungeX * 0.28, y: -lungeY * 0.28), duration: windupDur * 0.9),
+            SKAction.move(to: CGPoint(x: lungeX, y: lungeY), duration: 0.07),
+            SKAction.wait(forDuration: max(0.04, strikeDur - 0.07)),
+            SKAction.move(to: .zero, duration: recoverDur)
         ]), withKey: "meleeLunge")
 
-        let smashImpact = SKAction.run { [weak self, weak blocker] in
+        let strikeImpact = SKAction.run { [weak self, weak blocker] in
             guard let self, !self.isDead, let blocker, !blocker.isDead, blocker.parent != nil else { return }
             blocker.takeDamage(self.stats.meleeDamage, from: self.position)
             SoundManager.shared.play(.meleeSlash)
@@ -473,7 +484,7 @@ final class EnemyNode: SKNode {
         spriteNode.run(
             SKAction.sequence([
                 frameWindup,
-                SKAction.group([frameSmash, smashImpact]),
+                SKAction.group([frameStrike, strikeImpact]),
                 frameRecover,
                 finishAttack
             ]),
