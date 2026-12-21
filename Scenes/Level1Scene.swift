@@ -189,13 +189,14 @@ final class Level1Scene: SKScene {
         // 2. 更新波次出兵排程
         updateWaveScheduler(dt: dt)
 
-        // 3. 更新防禦塔（射擊與兵營產兵）
+        // 3. 更新防禦塔（射擊、冰霜光環與兵營開門出兵）
         for pad in towerPads {
             guard let tower = pad.builtTower else { continue }
             tower.update(
                 dt: dt,
                 enemies: enemies,
                 sceneRoot: worldNode,
+                effectsParent: effectsLayer,
                 onSpawnProjectile: { [weak self] projectile in
                     guard let self else { return }
                     self.worldNode.addChild(projectile)
@@ -217,15 +218,19 @@ final class Level1Scene: SKScene {
             soldier.update(dt: dt, enemies: enemies)
         }
 
-        // 5. 更新投射物與命中結算
+        // 5. 更新投射物與命中結算（投石命中觸發輕微震屏）
         for projectile in projectiles {
             projectile.update(
                 dt: dt,
                 enemies: enemies,
-                effectsParent: effectsLayer
-            ) { [weak self] enemy, dmg, killed, isHeavy in
-                self?.handleEnemyDamaged(enemy: enemy, damage: dmg, killed: killed, isHeavy: isHeavy)
-            }
+                effectsParent: effectsLayer,
+                onEnemyDamaged: { [weak self] enemy, dmg, killed, isHeavy in
+                    self?.handleEnemyDamaged(enemy: enemy, damage: dmg, killed: killed, isHeavy: isHeavy)
+                },
+                onCameraShake: { [weak self] intensity in
+                    self?.shakeCamera(intensity: intensity)
+                }
+            )
         }
         projectiles.removeAll { $0.hasImpacted || $0.parent == nil }
 

@@ -1,7 +1,7 @@
 import SpriteKit
 import UIKit
 
-/// 敵軍單位節點（Q 版搖擺走路動畫、水平翻轉、受擊閃白微震、近戰前傾攻擊與火花特效）
+/// 敵軍單位節點（腳底揚塵、流暢轉向、Q 版搖擺走路、拉開間距近戰交鋒、刀光與受擊後仰回饋、持續冰晶減速）
 final class EnemyNode: SKNode {
     let enemyType: EnemyType
     let stats: EnemyStats
@@ -18,17 +18,19 @@ final class EnemyNode: SKNode {
     private var slowMultiplier: CGFloat = 1.0
     private var slowRemaining: TimeInterval = 0
 
-    // 近戰攔截狀態（與小盾兵交戰時停下對打）
+    // 近戰攔截與動態計時
     weak var blockingSoldier: SoldierNode?
     private var meleeCooldown: TimeInterval = 0
     private var isWalkingAnimActive: Bool = false
+    private var dustTimer: TimeInterval = 0
+    private var currentFacingScale: CGFloat = 1.0
 
-    // 視覺子節點（以 flipContainer 負責左右翻轉，spriteNode 獨立負責搖擺與伸縮動畫，互不干擾）
+    // 視覺子節點
     private let flipContainer = SKNode()
     private let spriteNode: SKSpriteNode
     private let hpBarBackground: SKSpriteNode
     private let hpBarFill: SKSpriteNode
-    private let frostOverlay: SKShapeNode
+    private let frostOverlay: SKNode
     private let hpBarWidth: CGFloat
 
     init(type: EnemyType, waypoints: [CGPoint], hpScale: Double = 1.0) {
@@ -61,7 +63,7 @@ final class EnemyNode: SKNode {
         )
 
         let topY = self.spriteNode.size.height * 0.90 + 10
-        self.hpBarWidth = type.stats.isBoss ? 114 : 60
+        self.hpBarWidth = type.stats.isBoss ? 116 : 60
         self.hpBarBackground = SKSpriteNode(
             color: UIColor(white: 0.10, alpha: 0.86),
             size: CGSize(width: hpBarWidth + 4, height: type.stats.isBoss ? 12 : 9)
@@ -78,21 +80,49 @@ final class EnemyNode: SKNode {
         self.hpBarFill.zPosition = 21
         self.hpBarBackground.addChild(self.hpBarFill)
 
-        self.frostOverlay = SKShapeNode(ellipseOf: CGSize(width: self.spriteNode.size.width * 0.95, height: 34))
-        self.frostOverlay.position = CGPoint(x: 0, y: 6)
-        self.frostOverlay.fillColor = UIColor(red: 0.48, green: 0.88, blue: 1.0, alpha: 0.32)
-        self.frostOverlay.strokeColor = UIColor(red: 0.78, green: 0.96, blue: 1.0, alpha: 0.9)
-        self.frostOverlay.lineWidth = 2.5
-        self.frostOverlay.zPosition = -1
-        self.frostOverlay.isHidden = true
+        // 持續冰晶減速狀態視覺（腳底冰環 + 浮動冰晶雪花）
+        let frostContainer = SKNode()
+        let ring = SKShapeNode(ellipseOf: CGSize(width: self.spriteNode.size.width * 0.96, height: 34))
+        ring.position = CGPoint(x: 0, y: 6)
+        ring.fillColor = UIColor(red: 0.45, green: 0.86, blue: 1.0, alpha: 0.34)
+        ring.strokeColor = UIColor(red: 0.82, green: 0.97, blue: 1.0, alpha: 0.95)
+        ring.lineWidth = 2.8
+        ring.glowWidth = 2.0
+        frostContainer.addChild(ring)
+
+        for (offsetX, offsetY, delay) in [(-22.0, 42.0, 0.0), (22.0, 56.0, 0.35)] {
+            let crystal = SKLabelNode(fontNamed: "AvenirNext-Bold")
+            crystal.text = "❄"
+            crystal.fontSize = 15
+            crystal.fontColor = UIColor(red: 0.84, green: 0.97, blue: 1.0, alpha: 0.95)
+            crystal.position = CGPoint(x: offsetX, y: offsetY)
+            crystal.zPosition = 15
+            crystal.run(SKAction.sequence([
+                SKAction.wait(forDuration: delay),
+                SKAction.repeatForever(SKAction.sequence([
+                    SKAction.group([
+                        SKAction.moveBy(x: 0, y: 8, duration: 0.45),
+                        SKAction.fadeAlpha(to: 0.45, duration: 0.45)
+                    ]),
+                    SKAction.group([
+                        SKAction.moveBy(x: 0, y: -8, duration: 0.45),
+                        SKAction.fadeAlpha(to: 1.0, duration: 0.45)
+                    ])
+                ]))
+            ]))
+            frostContainer.addChild(crystal)
+        }
+        frostContainer.zPosition = 10
+        frostContainer.isHidden = true
+        self.frostOverlay = frostContainer
 
         super.init()
         self.position = waypoints.first ?? .zero
         self.zPosition = 60
 
         flipContainer.addChild(spriteNode)
-        addChild(frostOverlay)
         addChild(flipContainer)
+        addChild(frostOverlay)
         addChild(hpBarBackground)
 
         if type.stats.isBoss {
@@ -125,7 +155,7 @@ final class EnemyNode: SKNode {
             }
         }
 
-        // 近戰交戰狀態：面向小盾兵並施展前傾攻擊
+        // 近戰交戰狀態：面對面停在合理間距對打，不重疊黏在一起
         if let blocker = blockingSoldier, !blocker.isDead, blocker.parent != nil {
             stopWalkAnimation()
             let dx = blocker.position.x - position.x
@@ -137,10 +167,17 @@ final class EnemyNode: SKNode {
                 meleeCooldown = stats.meleeInterval
                 blocker.takeDamage(stats.meleeDamage, from: position)
                 playMeleeStrikeAnimation(toward: blocker.position)
+                SoundManager.shared.play(.meleeSlash)
                 if let parentNode = parent {
+                    BattleEffects.spawnSlashArc(
+                        in: parentNode,
+                        at: position,
+                        facingRight: dx >= 0,
+                        isFriendly: false
+                    )
                     let mid = CGPoint(
                         x: (position.x + blocker.position.x) * 0.5,
-                        y: (position.y + blocker.position.y) * 0.5 + 24
+                        y: (position.y + blocker.position.y) * 0.5 + 26
                     )
                     BattleEffects.spawnMeleeSpark(in: parentNode, at: mid, isBlock: true)
                 }
@@ -182,11 +219,27 @@ final class EnemyNode: SKNode {
             progressDistance += step
         }
 
+        // 腳底輕微揚塵小粒子
+        dustTimer -= dt
+        if dustTimer <= 0, let parentNode = parent {
+            dustTimer = stats.isBoss ? 0.22 : (stats.moveSpeed > 130 ? 0.24 : 0.34)
+            BattleEffects.spawnFootDust(
+                in: parentNode,
+                at: position,
+                movingRight: dx >= 0,
+                scale: stats.isBoss ? 1.4 : 0.95
+            )
+        }
+
         zPosition = 60 + (1000 - position.y) * 0.02
     }
 
     @discardableResult
-    func takeDamage(_ rawDamage: Int, ignoreArmor: Bool = false) -> (appliedDamage: Int, killed: Bool) {
+    func takeDamage(
+        _ rawDamage: Int,
+        ignoreArmor: Bool = false,
+        attackerPoint: CGPoint? = nil
+    ) -> (appliedDamage: Int, killed: Bool) {
         guard !isDead else { return (0, false) }
 
         let mitigation = ignoreArmor ? 0.0 : stats.armorReduction
@@ -194,25 +247,40 @@ final class EnemyNode: SKNode {
         currentHP = max(0, currentHP - finalDamage)
         updateHealthBar()
 
-        // 受擊閃白 + 微震回饋
+        // 受擊閃白回饋
         spriteNode.removeAction(forKey: "hitFlash")
         let flash = SKAction.sequence([
-            SKAction.colorize(with: .white, colorBlendFactor: 0.72, duration: 0.045),
+            SKAction.colorize(with: .white, colorBlendFactor: 0.78, duration: 0.045),
             SKAction.colorize(
                 with: slowRemaining > 0 ? UIColor(red: 0.45, green: 0.85, blue: 1.0, alpha: 1) : .white,
-                colorBlendFactor: slowRemaining > 0 ? 0.35 : 0.0,
-                duration: 0.09
+                colorBlendFactor: slowRemaining > 0 ? 0.38 : 0.0,
+                duration: 0.10
             )
         ])
         spriteNode.run(flash, withKey: "hitFlash")
 
-        flipContainer.removeAction(forKey: "hitShake")
-        let shake = SKAction.sequence([
-            SKAction.moveBy(x: -4, y: 0, duration: 0.03),
-            SKAction.moveBy(x: 8, y: 0, duration: 0.035),
-            SKAction.move(to: .zero, duration: 0.035)
+        // 受擊後仰震動（若有近戰攻擊者方向，明顯朝反方向後仰）
+        let knockDir: CGFloat
+        if let src = attackerPoint {
+            knockDir = position.x >= src.x ? 1 : -1
+        } else {
+            knockDir = -1
+        }
+        let recoilDist: CGFloat = stats.isBoss ? 4.5 : 8.5
+        let recoilTilt: CGFloat = stats.isBoss ? 0.04 : 0.11
+
+        flipContainer.removeAction(forKey: "hitRecoil")
+        let recoil = SKAction.sequence([
+            SKAction.group([
+                SKAction.moveBy(x: knockDir * recoilDist, y: 2, duration: 0.05),
+                SKAction.rotate(toAngle: -knockDir * recoilTilt, duration: 0.05)
+            ]),
+            SKAction.group([
+                SKAction.move(to: .zero, duration: 0.10),
+                SKAction.rotate(toAngle: 0, duration: 0.10)
+            ])
         ])
-        flipContainer.run(shake, withKey: "hitShake")
+        flipContainer.run(recoil, withKey: "hitRecoil")
 
         if currentHP <= 0 {
             isDead = true
@@ -231,12 +299,16 @@ final class EnemyNode: SKNode {
         slowRemaining = max(slowRemaining, duration * (1.0 - Double(stats.slowResistance) * 0.4))
         frostOverlay.isHidden = false
         spriteNode.color = UIColor(red: 0.45, green: 0.85, blue: 1.0, alpha: 1)
-        spriteNode.colorBlendFactor = 0.35
+        spriteNode.colorBlendFactor = 0.38
     }
 
     private func setFacing(movingRight: Bool) {
         let shouldFlip = (movingRight != enemyType.defaultFacesRight)
-        flipContainer.xScale = shouldFlip ? -1 : 1
+        let targetScale: CGFloat = shouldFlip ? -1.0 : 1.0
+        guard abs(targetScale - currentFacingScale) > 0.1 else { return }
+        currentFacingScale = targetScale
+        flipContainer.removeAction(forKey: "turnSmooth")
+        flipContainer.run(SKAction.scaleX(to: targetScale, duration: 0.08), withKey: "turnSmooth")
     }
 
     /// Q 版搖擺走路動畫：左右傾擺 + 上下彈跳 + 輕微壓縮伸展
@@ -252,28 +324,28 @@ final class EnemyNode: SKNode {
         switch enemyType {
         case .maskedBandit:
             stepDur = 0.14
-            tiltAngle = 0.09
-            hopHeight = 7
-            squashY = 0.93
+            tiltAngle = 0.095
+            hopHeight = 7.5
+            squashY = 0.92
         case .shortLegInfantry:
             stepDur = 0.17
-            tiltAngle = 0.08
-            hopHeight = 6
-            squashY = 0.94
+            tiltAngle = 0.085
+            hopHeight = 6.5
+            squashY = 0.93
         case .woodenHorseCavalry:
-            stepDur = 0.16
-            tiltAngle = 0.07
-            hopHeight = 8
-            squashY = 0.95
+            stepDur = 0.15
+            tiltAngle = 0.075
+            hopHeight = 9.0
+            squashY = 0.94
         case .heavyShieldFatty:
             stepDur = 0.25
-            tiltAngle = 0.055
-            hopHeight = 4
-            squashY = 0.95
+            tiltAngle = 0.06
+            hopHeight = 4.5
+            squashY = 0.94
         case .siegeRamBoss:
-            stepDur = 0.24
-            tiltAngle = 0.03
-            hopHeight = 3.5
+            stepDur = 0.23
+            tiltAngle = 0.032
+            hopHeight = 4.0
             squashY = 0.97
         }
 
@@ -284,7 +356,7 @@ final class EnemyNode: SKNode {
                 SKAction.moveTo(y: 0, duration: stepDur * 0.5)
             ]),
             SKAction.sequence([
-                SKAction.scaleY(to: 1.05, duration: stepDur * 0.5),
+                SKAction.scaleY(to: 1.055, duration: stepDur * 0.5),
                 SKAction.scaleY(to: squashY, duration: stepDur * 0.5)
             ])
         ])
@@ -295,7 +367,7 @@ final class EnemyNode: SKNode {
                 SKAction.moveTo(y: 0, duration: stepDur * 0.5)
             ]),
             SKAction.sequence([
-                SKAction.scaleY(to: 1.05, duration: stepDur * 0.5),
+                SKAction.scaleY(to: 1.055, duration: stepDur * 0.5),
                 SKAction.scaleY(to: squashY, duration: stepDur * 0.5)
             ])
         ])
@@ -325,28 +397,28 @@ final class EnemyNode: SKNode {
         }
     }
 
-    /// 近戰對打前傾突擊動作
+    /// 近戰蓄力後撤 + 快速前傾揮砍突襲
     private func playMeleeStrikeAnimation(toward point: CGPoint) {
         let dx = point.x - position.x
         let dy = point.y - position.y
         let len = max(1, hypot(dx, dy))
-        let nx = (dx / len) * 14
-        let ny = (dy / len) * 14
-        let leanAngle: CGFloat = dx >= 0 ? -0.14 : 0.14
+        let nx = (dx / len) * 20
+        let ny = (dy / len) * 20
+        let leanAngle: CGFloat = dx >= 0 ? -0.17 : 0.17
 
         flipContainer.removeAction(forKey: "meleeLunge")
         let strike = SKAction.sequence([
             SKAction.group([
-                SKAction.moveBy(x: -nx * 0.3, y: -ny * 0.3, duration: 0.06),
-                SKAction.rotate(toAngle: -leanAngle * 0.5, duration: 0.06)
+                SKAction.move(to: CGPoint(x: -nx * 0.35, y: -ny * 0.35), duration: 0.065),
+                SKAction.rotate(toAngle: -leanAngle * 0.6, duration: 0.065)
             ]),
             SKAction.group([
-                SKAction.move(to: CGPoint(x: nx, y: ny), duration: 0.08),
-                SKAction.rotate(toAngle: leanAngle, duration: 0.08)
+                SKAction.move(to: CGPoint(x: nx, y: ny), duration: 0.075),
+                SKAction.rotate(toAngle: leanAngle, duration: 0.075)
             ]),
             SKAction.group([
-                SKAction.move(to: .zero, duration: 0.12),
-                SKAction.rotate(toAngle: 0, duration: 0.12)
+                SKAction.move(to: .zero, duration: 0.13),
+                SKAction.rotate(toAngle: 0, duration: 0.13)
             ])
         ])
         flipContainer.run(strike, withKey: "meleeLunge")

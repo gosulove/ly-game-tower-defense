@@ -26,6 +26,7 @@ private struct SpriteKitContainerView: UIViewRepresentable {
 struct Level1BattleView: View {
     let playerProfile: PlayerProfile
     let onRecordVictory: (Int) -> Void
+    let onSwitchGeneral: () -> Void
     let onReturnToMap: () -> Void
 
     @StateObject private var viewModel = BattleViewModel()
@@ -86,6 +87,10 @@ struct Level1BattleView: View {
                 PauseModalView(
                     onResume: { scene?.setPaused(false) },
                     onRestart: { scene?.restartLevel() },
+                    onSwitchGeneral: {
+                        scene?.setPaused(true)
+                        onSwitchGeneral()
+                    },
                     onReturnToMap: {
                         scene?.setPaused(true)
                         onReturnToMap()

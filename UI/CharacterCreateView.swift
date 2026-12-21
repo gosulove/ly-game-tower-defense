@@ -68,6 +68,12 @@ struct CharacterCreateView: View {
         .onTapGesture {
             isNameFocused = false
         }
+        .onAppear {
+            if let existing = profileStore.profile {
+                commanderName = existing.name
+                selectedGender = existing.gender
+            }
+        }
     }
 
     // MARK: - Name Input Bar

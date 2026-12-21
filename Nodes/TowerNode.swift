@@ -109,11 +109,12 @@ final class TowerNode: SKNode {
         dt: TimeInterval,
         enemies: [EnemyNode],
         sceneRoot: SKNode,
+        effectsParent: SKNode,
         onSpawnProjectile: (ProjectileNode) -> Void,
         onSpawnSoldier: (SoldierNode) -> Void
     ) {
         if towerType == .barracks {
-            updateBarracks(dt: dt, sceneRoot: sceneRoot, onSpawnSoldier: onSpawnSoldier)
+            updateBarracks(dt: dt, sceneRoot: sceneRoot, effectsParent: effectsParent, onSpawnSoldier: onSpawnSoldier)
             return
         }
 
@@ -140,12 +141,14 @@ final class TowerNode: SKNode {
         case .arrow:
             SoundManager.shared.play(.arrowShoot)
             let isZhugeCrossbow = level >= 3
+            BattleEffects.spawnMuzzleFlash(in: effectsParent, at: launchOrigin, isCrossbow: isZhugeCrossbow)
             let bolts = max(1, stats.burstCount)
             for idx in 0..<bolts {
-                let delay = TimeInterval(idx) * 0.08
+                let delay = TimeInterval(idx) * 0.065
+                let spread = CGFloat(idx - bolts / 2)
                 let offset = CGPoint(
-                    x: launchOrigin.x + CGFloat(idx - bolts / 2) * 10,
-                    y: launchOrigin.y
+                    x: launchOrigin.x + spread * 14,
+                    y: launchOrigin.y + abs(spread) * -5
                 )
                 let proj = ProjectileNode.makeArrow(
                     from: offset,
@@ -167,6 +170,11 @@ final class TowerNode: SKNode {
             onSpawnProjectile(proj)
 
         case .frost:
+            BattleEffects.spawnTowerFrostPulse(
+                in: effectsParent,
+                at: CGPoint(x: origin.x, y: origin.y + 38),
+                radius: stats.range
+            )
             let proj = ProjectileNode.makeFrostOrb(
                 from: launchOrigin,
                 target: target,
@@ -192,6 +200,7 @@ final class TowerNode: SKNode {
     private func updateBarracks(
         dt: TimeInterval,
         sceneRoot: SKNode,
+        effectsParent: SKNode,
         onSpawnSoldier: (SoldierNode) -> Void
     ) {
         barracksSoldiers.removeAll { $0.isDead || $0.parent == nil }
@@ -207,9 +216,9 @@ final class TowerNode: SKNode {
 
         let slotIndex = barracksSoldiers.count
         let spreadOffsets: [CGPoint] = [
-            CGPoint(x: -28, y: 12),
-            CGPoint(x: 28, y: -12),
-            CGPoint(x: 0, y: 30)
+            CGPoint(x: -30, y: 12),
+            CGPoint(x: 30, y: -12),
+            CGPoint(x: 0, y: 32)
         ]
         let offset = spreadOffsets[slotIndex % spreadOffsets.count]
         let rally = CGPoint(x: padSpec.rallyPoint.x + offset.x, y: padSpec.rallyPoint.y + offset.y)
@@ -220,16 +229,19 @@ final class TowerNode: SKNode {
             damage: stats.soldierDamage,
             isTemporaryReinforcement: false
         )
-        soldier.position = padSpec.position
+        soldier.position = CGPoint(x: padSpec.position.x, y: padSpec.position.y - 8)
         barracksSoldiers.append(soldier)
         sceneRoot.addChild(soldier)
         onSpawnSoldier(soldier)
+
+        // 兵營開門微震與揚塵出兵演出
+        BattleEffects.spawnBarracksDeployDust(in: effectsParent, at: padSpec.position)
         playFireRecoil()
 
-        barracksRespawnTimer = barracksSoldiers.count < targetCount ? 0.35 : 5.0
+        barracksRespawnTimer = barracksSoldiers.count < targetCount ? 0.45 : 5.5
     }
 
-    /// 依防禦塔類型呈現蓄力／回彈／冰霜脈衝動畫
+    /// 依防禦塔類型呈現蓄力／回彈／冰霜脈衝／兵營開門微震動畫
     private func playFireRecoil() {
         spriteNode.removeAction(forKey: "fireAnim")
         let action: SKAction
@@ -262,17 +274,27 @@ final class TowerNode: SKNode {
             action = SKAction.sequence([
                 SKAction.group([
                     SKAction.scale(to: 1.09, duration: 0.09),
-                    SKAction.colorize(with: UIColor(red: 0.58, green: 0.92, blue: 1.0, alpha: 1), colorBlendFactor: 0.42, duration: 0.09)
+                    SKAction.colorize(with: UIColor(red: 0.58, green: 0.92, blue: 1.0, alpha: 1), colorBlendFactor: 0.45, duration: 0.09)
                 ]),
                 SKAction.group([
-                    SKAction.scale(to: 1.0, duration: 0.14),
-                    SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.14)
+                    SKAction.scale(to: 1.0, duration: 0.15),
+                    SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.15)
                 ])
             ])
         case .barracks:
             action = SKAction.sequence([
-                SKAction.scaleY(to: 1.06, duration: 0.08),
-                SKAction.scaleY(to: 1.0, duration: 0.10)
+                SKAction.group([
+                    SKAction.moveBy(x: -3, y: 0, duration: 0.045),
+                    SKAction.scaleY(to: 1.06, duration: 0.045)
+                ]),
+                SKAction.group([
+                    SKAction.moveBy(x: 6, y: 0, duration: 0.05),
+                    SKAction.scaleY(to: 0.97, duration: 0.05)
+                ]),
+                SKAction.group([
+                    SKAction.move(to: .zero, duration: 0.06),
+                    SKAction.scaleY(to: 1.0, duration: 0.06)
+                ])
             ])
         }
         spriteNode.run(action, withKey: "fireAnim")

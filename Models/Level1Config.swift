@@ -156,109 +156,116 @@ public enum Level1Config {
         )
     ]
 
-    /// 第一關 10 波敵軍配置
+    /// 第一關 10 波敵軍配置（大幅強化第 4～10 波密度與混編策略，需搭配兵營攔截、寒冰減速與主動技能）
     public static let waves: [WaveSpec] = [
         // Wave 1: 新手引導 - 短腿步兵
         WaveSpec(
             id: 1,
             groups: [
-                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 6, interval: 1.15, startDelay: 0.5)
+                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 7, interval: 1.05, startDelay: 0.4, hpScale: 1.0)
             ],
             strategistTip: "主公，點擊圓形石台建造箭塔或兵營，守住竹林關口！",
             preparationDelay: 5.0
         ),
-        // Wave 2: 短腿步兵增援
+        // Wave 2: 步兵隊列推進
         WaveSpec(
             id: 2,
             groups: [
-                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 9, interval: 0.95, startDelay: 0.4, hpScale: 1.05)
+                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 11, interval: 0.82, startDelay: 0.3, hpScale: 1.06)
+            ],
+            strategistTip: nil,
+            preparationDelay: 6.5
+        ),
+        // Wave 3: 蒙面盜賊高速突襲
+        WaveSpec(
+            id: 3,
+            groups: [
+                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 6, interval: 0.85, startDelay: 0.3, hpScale: 1.12),
+                WaveSpawnGroup(enemyType: .maskedBandit, count: 8, interval: 0.58, startDelay: 3.6, hpScale: 1.05)
+            ],
+            strategistTip: "蒙面盜賊身手敏捷，快建寒冰塔減速或兵營攔路！",
+            preparationDelay: 7.0
+        ),
+        // Wave 4: 雙路節奏盜賊 + 步兵壓迫
+        WaveSpec(
+            id: 4,
+            groups: [
+                WaveSpawnGroup(enemyType: .maskedBandit, count: 10, interval: 0.52, startDelay: 0.3, hpScale: 1.12),
+                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 12, interval: 0.62, startDelay: 2.8, hpScale: 1.18),
+                WaveSpawnGroup(enemyType: .maskedBandit, count: 6, interval: 0.45, startDelay: 8.5, hpScale: 1.15)
             ],
             strategistTip: nil,
             preparationDelay: 7.0
         ),
-        // Wave 3: 蒙面盜賊初登場
-        WaveSpec(
-            id: 3,
-            groups: [
-                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 5, interval: 1.0, startDelay: 0.4, hpScale: 1.1),
-                WaveSpawnGroup(enemyType: .maskedBandit, count: 6, interval: 0.72, startDelay: 4.5, hpScale: 1.0)
-            ],
-            strategistTip: "小心！蒙面盜賊身手敏捷，建議建造寒冰塔或兵營拖住腳步！",
-            preparationDelay: 7.5
-        ),
-        // Wave 4: 盜賊與步兵混編
-        WaveSpec(
-            id: 4,
-            groups: [
-                WaveSpawnGroup(enemyType: .maskedBandit, count: 8, interval: 0.65, startDelay: 0.4, hpScale: 1.08),
-                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 8, interval: 0.85, startDelay: 4.0, hpScale: 1.15)
-            ],
-            strategistTip: nil,
-            preparationDelay: 7.5
-        ),
-        // Wave 5: 大盾胖兵重裝登場
+        // Wave 5: 大盾胖兵重裝壓境
         WaveSpec(
             id: 5,
             groups: [
-                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 4, interval: 2.0, startDelay: 0.5, hpScale: 1.0),
-                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 8, interval: 0.8, startDelay: 2.0, hpScale: 1.2)
+                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 6, interval: 1.55, startDelay: 0.4, hpScale: 1.08),
+                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 12, interval: 0.58, startDelay: 1.6, hpScale: 1.24),
+                WaveSpawnGroup(enemyType: .maskedBandit, count: 6, interval: 0.50, startDelay: 7.2, hpScale: 1.18)
             ],
-            strategistTip: "敵軍派出大盾胖兵，血厚甲重！投石塔群傷與滾石術最能克敵！",
-            preparationDelay: 8.0
+            strategistTip: "大盾胖兵血厚甲重！投石塔群傷與滾石術最能克敵！",
+            preparationDelay: 7.5
         ),
-        // Wave 6: 重盾掩護盜賊突襲
+        // Wave 6: 重盾開路 + 盜賊狂潮
         WaveSpec(
             id: 6,
             groups: [
-                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 5, interval: 1.85, startDelay: 0.5, hpScale: 1.1),
-                WaveSpawnGroup(enemyType: .maskedBandit, count: 10, interval: 0.58, startDelay: 3.5, hpScale: 1.15)
+                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 7, interval: 1.40, startDelay: 0.3, hpScale: 1.16),
+                WaveSpawnGroup(enemyType: .maskedBandit, count: 14, interval: 0.45, startDelay: 2.2, hpScale: 1.22),
+                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 3, interval: 1.25, startDelay: 8.8, hpScale: 1.20)
             ],
             strategistTip: nil,
-            preparationDelay: 8.0
+            preparationDelay: 7.5
         ),
-        // Wave 7: 木馬騎兵衝鋒
+        // Wave 7: 木馬騎兵高速衝鋒
         WaveSpec(
             id: 7,
             groups: [
-                WaveSpawnGroup(enemyType: .woodenHorseCavalry, count: 6, interval: 1.15, startDelay: 0.5, hpScale: 1.0),
-                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 8, interval: 0.75, startDelay: 4.0, hpScale: 1.25)
+                WaveSpawnGroup(enemyType: .woodenHorseCavalry, count: 9, interval: 0.85, startDelay: 0.4, hpScale: 1.08),
+                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 12, interval: 0.52, startDelay: 2.6, hpScale: 1.30),
+                WaveSpawnGroup(enemyType: .woodenHorseCavalry, count: 5, interval: 0.72, startDelay: 8.2, hpScale: 1.16)
             ],
-            strategistTip: "木馬騎兵來勢洶洶！快將箭塔升級為「諸葛連弩」，連發破敵！",
-            preparationDelay: 8.5
+            strategistTip: "木馬騎兵來勢洶洶！搭配寒冰塔與「諸葛連弩」迎擊！",
+            preparationDelay: 8.0
         ),
-        // Wave 8: 全兵種協同強攻
+        // Wave 8: 全兵種高密度強攻
         WaveSpec(
             id: 8,
             groups: [
-                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 5, interval: 1.7, startDelay: 0.4, hpScale: 1.18),
-                WaveSpawnGroup(enemyType: .woodenHorseCavalry, count: 6, interval: 1.0, startDelay: 3.0, hpScale: 1.12),
-                WaveSpawnGroup(enemyType: .maskedBandit, count: 8, interval: 0.55, startDelay: 7.5, hpScale: 1.2)
+                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 7, interval: 1.35, startDelay: 0.3, hpScale: 1.25),
+                WaveSpawnGroup(enemyType: .woodenHorseCavalry, count: 9, interval: 0.78, startDelay: 2.0, hpScale: 1.20),
+                WaveSpawnGroup(enemyType: .maskedBandit, count: 12, interval: 0.42, startDelay: 5.8, hpScale: 1.28),
+                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 4, interval: 1.20, startDelay: 10.5, hpScale: 1.28)
             ],
             strategistTip: nil,
-            preparationDelay: 8.5
+            preparationDelay: 8.0
         ),
         // Wave 9: 決戰前哨大潮
         WaveSpec(
             id: 9,
             groups: [
-                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 12, interval: 0.55, startDelay: 0.3, hpScale: 1.3),
-                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 6, interval: 1.5, startDelay: 2.5, hpScale: 1.25),
-                WaveSpawnGroup(enemyType: .woodenHorseCavalry, count: 8, interval: 0.9, startDelay: 6.5, hpScale: 1.2)
+                WaveSpawnGroup(enemyType: .shortLegInfantry, count: 16, interval: 0.42, startDelay: 0.3, hpScale: 1.38),
+                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 8, interval: 1.20, startDelay: 1.8, hpScale: 1.32),
+                WaveSpawnGroup(enemyType: .woodenHorseCavalry, count: 11, interval: 0.68, startDelay: 4.8, hpScale: 1.28),
+                WaveSpawnGroup(enemyType: .maskedBandit, count: 12, interval: 0.38, startDelay: 10.0, hpScale: 1.34)
             ],
             strategistTip: nil,
-            preparationDelay: 9.0
+            preparationDelay: 8.5
         ),
-        // Wave 10: 首領 機關衝車王（BOSS）決戰
+        // Wave 10: 首領 機關衝車王（BOSS）率精銳總攻
         WaveSpec(
             id: 10,
             groups: [
-                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 4, interval: 1.6, startDelay: 0.4, hpScale: 1.25),
-                WaveSpawnGroup(enemyType: .siegeRamBoss, count: 1, interval: 1.0, startDelay: 4.0, hpScale: 1.0),
-                WaveSpawnGroup(enemyType: .woodenHorseCavalry, count: 6, interval: 1.05, startDelay: 5.5, hpScale: 1.2),
-                WaveSpawnGroup(enemyType: .maskedBandit, count: 8, interval: 0.6, startDelay: 10.0, hpScale: 1.25)
+                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 6, interval: 1.30, startDelay: 0.3, hpScale: 1.35),
+                WaveSpawnGroup(enemyType: .siegeRamBoss, count: 1, interval: 1.0, startDelay: 3.4, hpScale: 1.0),
+                WaveSpawnGroup(enemyType: .woodenHorseCavalry, count: 10, interval: 0.72, startDelay: 4.6, hpScale: 1.32),
+                WaveSpawnGroup(enemyType: .maskedBandit, count: 14, interval: 0.40, startDelay: 8.8, hpScale: 1.35),
+                WaveSpawnGroup(enemyType: .heavyShieldFatty, count: 4, interval: 1.25, startDelay: 12.2, hpScale: 1.40)
             ],
-            strategistTip: "警報！首領「機關衝車王」親征竹林關口，集中火力與主動技能一舉殲滅！",
-            preparationDelay: 9.5
+            strategistTip: "警報！「機關衝車王」親征！集火並施放滾石術與援軍！",
+            preparationDelay: 9.0
         )
     ]
 

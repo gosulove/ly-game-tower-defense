@@ -43,67 +43,67 @@ public enum EnemyType: String, CaseIterable, Codable {
         switch self {
         case .shortLegInfantry:
             return EnemyStats(
-                maxHP: 75,
-                moveSpeed: 96,
-                goldReward: 12,
+                maxHP: 125,
+                moveSpeed: 98,
+                goldReward: 10,
                 gateDamage: 1,
-                armorReduction: 0.0,
+                armorReduction: 0.05,
                 slowResistance: 0.0,
-                meleeDamage: 11,
+                meleeDamage: 13,
                 meleeInterval: 1.05,
                 bodyRadius: 24,
                 isBoss: false
             )
         case .maskedBandit:
             return EnemyStats(
-                maxHP: 58,
-                moveSpeed: 152,
-                goldReward: 15,
+                maxHP: 98,
+                moveSpeed: 160,
+                goldReward: 12,
                 gateDamage: 1,
-                armorReduction: 0.0,
-                slowResistance: 0.1,
-                meleeDamage: 14,
+                armorReduction: 0.05,
+                slowResistance: 0.12,
+                meleeDamage: 16,
                 meleeInterval: 0.85,
                 bodyRadius: 22,
                 isBoss: false
             )
         case .heavyShieldFatty:
             return EnemyStats(
-                maxHP: 230,
+                maxHP: 440,
                 moveSpeed: 64,
-                goldReward: 22,
+                goldReward: 18,
                 gateDamage: 2,
-                armorReduction: 0.22,
-                slowResistance: 0.15,
-                meleeDamage: 20,
-                meleeInterval: 1.35,
-                bodyRadius: 30,
+                armorReduction: 0.32,
+                slowResistance: 0.18,
+                meleeDamage: 24,
+                meleeInterval: 1.32,
+                bodyRadius: 32,
                 isBoss: false
             )
         case .woodenHorseCavalry:
             return EnemyStats(
-                maxHP: 140,
-                moveSpeed: 132,
-                goldReward: 20,
+                maxHP: 265,
+                moveSpeed: 140,
+                goldReward: 16,
                 gateDamage: 2,
-                armorReduction: 0.08,
-                slowResistance: 0.2,
-                meleeDamage: 18,
+                armorReduction: 0.16,
+                slowResistance: 0.22,
+                meleeDamage: 22,
                 meleeInterval: 0.95,
-                bodyRadius: 28,
+                bodyRadius: 30,
                 isBoss: false
             )
         case .siegeRamBoss:
             return EnemyStats(
-                maxHP: 1650,
+                maxHP: 3600,
                 moveSpeed: 48,
-                goldReward: 120,
+                goldReward: 150,
                 gateDamage: 5,
-                armorReduction: 0.28,
-                slowResistance: 0.5,
-                meleeDamage: 46,
-                meleeInterval: 1.5,
-                bodyRadius: 46,
+                armorReduction: 0.36,
+                slowResistance: 0.58,
+                meleeDamage: 62,
+                meleeInterval: 1.45,
+                bodyRadius: 50,
                 isBoss: true
             )
         }

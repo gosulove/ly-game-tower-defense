@@ -24,7 +24,7 @@ public enum ActiveSkillType: String, CaseIterable, Identifiable {
 
     public var shortDescription: String {
         switch self {
-        case .rollingBoulder: return "範圍火焰巨石砸擊（120 傷害）"
+        case .rollingBoulder: return "範圍火焰巨石砸擊（165 傷害）"
         case .summonReinforcements: return "召喚 2 名小盾兵攔路 12 秒"
         }
     }
@@ -43,10 +43,10 @@ public enum ActiveSkillType: String, CaseIterable, Identifiable {
         }
     }
 
-    public static let boulderDamage: Int = 120
-    public static let boulderRadius: CGFloat = 150
+    public static let boulderDamage: Int = 165
+    public static let boulderRadius: CGFloat = 155
     public static let reinforcementCount: Int = 2
     public static let reinforcementDuration: TimeInterval = 12.0
-    public static let reinforcementHP: Int = 160
-    public static let reinforcementDamage: Int = 18
+    public static let reinforcementHP: Int = 215
+    public static let reinforcementDamage: Int = 22
 }

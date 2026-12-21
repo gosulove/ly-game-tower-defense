@@ -4,6 +4,7 @@ import SwiftUI
 struct PauseModalView: View {
     let onResume: () -> Void
     let onRestart: () -> Void
+    let onSwitchGeneral: () -> Void
     let onReturnToMap: () -> Void
 
     @State private var sfxEnabled: Bool = SoundManager.shared.isSFXEnabled
@@ -13,7 +14,7 @@ struct PauseModalView: View {
             Color.black.opacity(0.52)
                 .ignoresSafeArea()
 
-            VStack(spacing: 16) {
+            VStack(spacing: 15) {
                 Text("戰局暫停")
                     .font(.system(size: 26, weight: .heavy, design: .rounded))
                     .foregroundColor(AncientTheme.inkBrown)
@@ -51,7 +52,7 @@ struct PauseModalView: View {
                 }
                 .buttonStyle(.plain)
 
-                VStack(spacing: 12) {
+                VStack(spacing: 11) {
                     Button(action: onResume) {
                         Text("繼續戰鬥")
                             .frame(maxWidth: .infinity)
@@ -60,6 +61,12 @@ struct PauseModalView: View {
 
                     Button(action: onRestart) {
                         Text("重新挑戰")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(OrnateWoodButtonStyle())
+
+                    Button(action: onSwitchGeneral) {
+                        Text("切換主公 / 重新創角")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(OrnateWoodButtonStyle())

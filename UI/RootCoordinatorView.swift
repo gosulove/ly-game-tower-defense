@@ -32,6 +32,9 @@ struct RootCoordinatorView: View {
                                 rewardBadges: Level1Config.victoryRewardBadges
                             )
                         },
+                        onSwitchGeneral: {
+                            route = .characterCreate
+                        },
                         onReturnToMap: {
                             route = .campaignMap
                         }
@@ -52,7 +55,6 @@ struct RootCoordinatorView: View {
                         route = .level1Battle
                     },
                     onResetCharacter: {
-                        profileStore.resetProfile()
                         route = .characterCreate
                     }
                 )

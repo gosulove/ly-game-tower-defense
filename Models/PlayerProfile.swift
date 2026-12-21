@@ -98,9 +98,11 @@ public final class PlayerProfileStore: ObservableObject {
     public func createProfile(name: String, gender: GeneralGender) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalName = trimmed.isEmpty ? Self.randomCommanderName(for: gender) : String(trimmed.prefix(10))
-        let newProfile = PlayerProfile(name: finalName, gender: gender)
-        self.profile = newProfile
-        persist(newProfile)
+        var updated = profile ?? PlayerProfile(name: finalName, gender: gender)
+        updated.name = finalName
+        updated.gender = gender
+        self.profile = updated
+        persist(updated)
     }
 
     public func recordLevel1Victory(stars: Int, rewardGold: Int, rewardBadges: Int) {
