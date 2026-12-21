@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build-and-upload-testflight:
     name: Archive, Export IPA & Upload to TestFlight
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
 
     env:
@@ -42,7 +42,12 @@ jobs:
 
       - name: Select Xcode & Inspect Environment
         run: |
+          LATEST_XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "${LATEST_XCODE}" ] && [ -d "${LATEST_XCODE}/Contents/Developer" ]; then
+            sudo xcode-select -s "${LATEST_XCODE}/Contents/Developer"
+          fi
           xcodebuild -version
+          xcodebuild -showsdks | grep -E "iphoneos" || true
           swift --version
 
       - name: Install XcodeGen
