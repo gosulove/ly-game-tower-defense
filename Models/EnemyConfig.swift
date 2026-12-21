@@ -32,9 +32,9 @@ public enum EnemyType: String, CaseIterable, Codable {
     /// 原始手繪素材預設朝向（true 表示面向右側，false 表示面向左側）
     public var defaultFacesRight: Bool {
         switch self {
-        case .shortLegInfantry, .heavyShieldFatty:
+        case .heavyShieldFatty:
             return true
-        case .maskedBandit, .woodenHorseCavalry, .siegeRamBoss:
+        case .shortLegInfantry, .maskedBandit, .woodenHorseCavalry, .siegeRamBoss:
             return false
         }
     }

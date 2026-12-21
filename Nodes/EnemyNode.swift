@@ -1,7 +1,9 @@
 import SpriteKit
 import UIKit
 
-/// 敵軍單位節點（腳底揚塵、流暢轉向、Q 版搖擺走路、拉開間距近戰交鋒、刀光與受擊後仰回饋、持續冰晶減速）
+/// 敵軍單位節點
+/// - 短腿步兵：使用 SKAction.animate 播放真實 4 幀走路、待機與 3 幀重砸攻擊序列幀（命中幀同步觸發扣血與火花）
+/// - 其他敵軍：保留現有高清手繪單圖 Q 版搖擺走路、腳底揚塵、近戰刀光與受擊後仰回饋
 final class EnemyNode: SKNode {
     let enemyType: EnemyType
     let stats: EnemyStats
@@ -18,12 +20,19 @@ final class EnemyNode: SKNode {
     private var slowMultiplier: CGFloat = 1.0
     private var slowRemaining: TimeInterval = 0
 
-    // 近戰攔截與動態計時
+    // 近戰攔截與動畫狀態
     weak var blockingSoldier: SoldierNode?
     private var meleeCooldown: TimeInterval = 0
     private var isWalkingAnimActive: Bool = false
+    private var isPerformingFrameAttack: Bool = false
     private var dustTimer: TimeInterval = 0
     private var currentFacingScale: CGFloat = 1.0
+
+    // 多幀序列幀（短腿步兵啟用，其他兵種為 nil）
+    private let idleTexture: SKTexture
+    private let walkTextures: [SKTexture]?
+    private let attackTextures: [SKTexture]?
+    private var usesSpriteSheet: Bool { walkTextures != nil && attackTextures != nil }
 
     // 視覺子節點
     private let flipContainer = SKNode()
@@ -41,28 +50,41 @@ final class EnemyNode: SKNode {
         self.currentHP = scaledHP
         self.waypoints = waypoints
 
-        let texture = ProceduralTextureFactory.shared.enemyTexture(type: type)
-        self.spriteNode = SKSpriteNode(texture: texture)
-        self.spriteNode.anchorPoint = CGPoint(x: 0.5, y: 0.12)
+        let factory = ProceduralTextureFactory.shared
+        self.idleTexture = factory.enemyIdleTexture(type: type)
+        self.walkTextures = factory.enemyWalkTextures(type: type)
+        self.attackTextures = factory.enemyAttackTextures(type: type)
 
-        let maxDim: CGFloat
-        switch type {
-        case .shortLegInfantry, .maskedBandit:
-            maxDim = 86
-        case .heavyShieldFatty:
-            maxDim = 102
-        case .woodenHorseCavalry:
-            maxDim = 104
-        case .siegeRamBoss:
-            maxDim = 156
+        let initialTexture = self.walkTextures?.first ?? self.idleTexture
+        self.spriteNode = SKSpriteNode(texture: initialTexture)
+
+        if self.walkTextures != nil {
+            // 短腿步兵序列幀統一為 360×360 畫布與對齊基準線
+            self.spriteNode.anchorPoint = CGPoint(x: 0.5, y: 0.08)
+            self.spriteNode.size = CGSize(width: 102, height: 102)
+        } else {
+            self.spriteNode.anchorPoint = CGPoint(x: 0.5, y: 0.12)
+            let maxDim: CGFloat
+            switch type {
+            case .shortLegInfantry, .maskedBandit:
+                maxDim = 86
+            case .heavyShieldFatty:
+                maxDim = 102
+            case .woodenHorseCavalry:
+                maxDim = 104
+            case .siegeRamBoss:
+                maxDim = 156
+            }
+            self.spriteNode.size = factory.fittedSize(
+                for: initialTexture,
+                maxWidth: maxDim,
+                maxHeight: maxDim
+            )
         }
-        self.spriteNode.size = ProceduralTextureFactory.shared.fittedSize(
-            for: texture,
-            maxWidth: maxDim,
-            maxHeight: maxDim
-        )
 
-        let topY = self.spriteNode.size.height * 0.90 + 10
+        let topY: CGFloat = self.walkTextures != nil
+            ? 86
+            : (self.spriteNode.size.height * 0.90 + 10)
         self.hpBarWidth = type.stats.isBoss ? 116 : 60
         self.hpBarBackground = SKSpriteNode(
             color: UIColor(white: 0.10, alpha: 0.86),
@@ -80,9 +102,10 @@ final class EnemyNode: SKNode {
         self.hpBarFill.zPosition = 21
         self.hpBarBackground.addChild(self.hpBarFill)
 
-        // 持續冰晶減速狀態視覺（腳底冰環 + 浮動冰晶雪花）
+        // 持續冰晶減速視覺（腳底冰環 + 浮動冰晶雪花）
         let frostContainer = SKNode()
-        let ring = SKShapeNode(ellipseOf: CGSize(width: self.spriteNode.size.width * 0.96, height: 34))
+        let ringWidth = self.walkTextures != nil ? 76 : (self.spriteNode.size.width * 0.96)
+        let ring = SKShapeNode(ellipseOf: CGSize(width: ringWidth, height: 32))
         ring.position = CGPoint(x: 0, y: 6)
         ring.fillColor = UIColor(red: 0.45, green: 0.86, blue: 1.0, alpha: 0.34)
         ring.strokeColor = UIColor(red: 0.82, green: 0.97, blue: 1.0, alpha: 0.95)
@@ -155,7 +178,7 @@ final class EnemyNode: SKNode {
             }
         }
 
-        // 近戰交戰狀態：面對面停在合理間距對打，不重疊黏在一起
+        // 近戰交戰狀態：面對面停在合理間距對打
         if let blocker = blockingSoldier, !blocker.isDead, blocker.parent != nil {
             stopWalkAnimation()
             let dx = blocker.position.x - position.x
@@ -163,29 +186,20 @@ final class EnemyNode: SKNode {
                 setFacing(movingRight: dx > 0)
             }
             meleeCooldown -= dt
-            if meleeCooldown <= 0 {
+            if meleeCooldown <= 0 && !isPerformingFrameAttack {
                 meleeCooldown = stats.meleeInterval
-                blocker.takeDamage(stats.meleeDamage, from: position)
-                playMeleeStrikeAnimation(toward: blocker.position)
-                SoundManager.shared.play(.meleeSlash)
-                if let parentNode = parent {
-                    BattleEffects.spawnSlashArc(
-                        in: parentNode,
-                        at: position,
-                        facingRight: dx >= 0,
-                        isFriendly: false
-                    )
-                    let mid = CGPoint(
-                        x: (position.x + blocker.position.x) * 0.5,
-                        y: (position.y + blocker.position.y) * 0.5 + 26
-                    )
-                    BattleEffects.spawnMeleeSpark(in: parentNode, at: mid, isBlock: true)
+                if usesSpriteSheet {
+                    performFrameAttack(against: blocker)
+                } else {
+                    performLegacyMeleeAttack(against: blocker, facingRight: dx >= 0)
                 }
             }
             return
         } else {
             blockingSoldier = nil
-            startWalkAnimation()
+            if !isPerformingFrameAttack {
+                startWalkAnimation()
+            }
         }
 
         guard waypointIndex < waypoints.count else {
@@ -259,7 +273,7 @@ final class EnemyNode: SKNode {
         ])
         spriteNode.run(flash, withKey: "hitFlash")
 
-        // 受擊後仰震動（若有近戰攻擊者方向，明顯朝反方向後仰）
+        // 受擊後仰震動
         let knockDir: CGFloat
         if let src = attackerPoint {
             knockDir = position.x >= src.x ? 1 : -1
@@ -311,11 +325,29 @@ final class EnemyNode: SKNode {
         flipContainer.run(SKAction.scaleX(to: targetScale, duration: 0.08), withKey: "turnSmooth")
     }
 
-    /// Q 版搖擺走路動畫：左右傾擺 + 上下彈跳 + 輕微壓縮伸展
+    // MARK: - Walk & Attack Choreography
+
     private func startWalkAnimation() {
         guard !isWalkingAnimActive else { return }
         isWalkingAnimActive = true
 
+        if let frames = walkTextures {
+            // 短腿步兵：播放真實 4 幀邁步序列幀 + 極微幅步伐彈性
+            spriteNode.removeAction(forKey: "frameAnim")
+            spriteNode.zRotation = 0
+            spriteNode.setScale(1.0)
+            let walkAction = SKAction.animate(with: frames, timePerFrame: 0.115, resize: false, restore: false)
+            spriteNode.run(SKAction.repeatForever(walkAction), withKey: "frameAnim")
+
+            let bob = SKAction.sequence([
+                SKAction.moveTo(y: 3.5, duration: 0.115),
+                SKAction.moveTo(y: 0.0, duration: 0.115)
+            ])
+            spriteNode.run(SKAction.repeatForever(bob), withKey: "walkCycle")
+            return
+        }
+
+        // 其他敵軍保留 Q 版搖擺顛簸走路動畫
         let stepDur: TimeInterval
         let tiltAngle: CGFloat
         let hopHeight: CGFloat
@@ -378,11 +410,94 @@ final class EnemyNode: SKNode {
         guard isWalkingAnimActive else { return }
         isWalkingAnimActive = false
         spriteNode.removeAction(forKey: "walkCycle")
+        spriteNode.removeAction(forKey: "frameAnim")
+        if usesSpriteSheet && !isPerformingFrameAttack {
+            spriteNode.texture = idleTexture
+        }
         spriteNode.run(SKAction.group([
             SKAction.rotate(toAngle: 0, duration: 0.08),
             SKAction.moveTo(y: 0, duration: 0.08),
             SKAction.scale(to: 1.0, duration: 0.08)
         ]))
+    }
+
+    /// 短腿步兵真實 3 幀重砸攻擊：蓄力 (attack_1) → 重砸命中 (attack_2 同步扣血/火花/音效) → 收招 (attack_3)
+    private func performFrameAttack(against blocker: SoldierNode) {
+        guard let frames = attackTextures, frames.count == 3 else { return }
+        isPerformingFrameAttack = true
+        spriteNode.removeAction(forKey: "frameAnim")
+
+        let dx = blocker.position.x - position.x
+        let dy = blocker.position.y - position.y
+        let len = max(1, hypot(dx, dy))
+        let lungeX = (dx / len) * 14
+        let lungeY = (dy / len) * 14
+
+        let frameWindup = SKAction.animate(with: [frames[0]], timePerFrame: 0.13, resize: false, restore: false)
+        let frameSmash  = SKAction.animate(with: [frames[1]], timePerFrame: 0.15, resize: false, restore: false)
+        let frameRecover = SKAction.animate(with: [frames[2]], timePerFrame: 0.13, resize: false, restore: false)
+
+        flipContainer.removeAction(forKey: "meleeLunge")
+        flipContainer.run(SKAction.sequence([
+            SKAction.move(to: CGPoint(x: -lungeX * 0.25, y: -lungeY * 0.25), duration: 0.12),
+            SKAction.move(to: CGPoint(x: lungeX, y: lungeY), duration: 0.08),
+            SKAction.wait(forDuration: 0.08),
+            SKAction.move(to: .zero, duration: 0.13)
+        ]), withKey: "meleeLunge")
+
+        let smashImpact = SKAction.run { [weak self, weak blocker] in
+            guard let self, !self.isDead, let blocker, !blocker.isDead, blocker.parent != nil else { return }
+            blocker.takeDamage(self.stats.meleeDamage, from: self.position)
+            SoundManager.shared.play(.meleeSlash)
+            if let parentNode = self.parent {
+                let mid = CGPoint(
+                    x: (self.position.x + blocker.position.x) * 0.5,
+                    y: (self.position.y + blocker.position.y) * 0.5 + 24
+                )
+                BattleEffects.spawnMeleeSpark(in: parentNode, at: mid, isBlock: true)
+            }
+        }
+
+        let finishAttack = SKAction.run { [weak self] in
+            guard let self else { return }
+            self.isPerformingFrameAttack = false
+            if !self.isDead {
+                if self.blockingSoldier != nil {
+                    self.spriteNode.texture = self.idleTexture
+                } else {
+                    self.startWalkAnimation()
+                }
+            }
+        }
+
+        spriteNode.run(
+            SKAction.sequence([
+                frameWindup,
+                SKAction.group([frameSmash, smashImpact]),
+                frameRecover,
+                finishAttack
+            ]),
+            withKey: "frameAnim"
+        )
+    }
+
+    private func performLegacyMeleeAttack(against blocker: SoldierNode, facingRight: Bool) {
+        blocker.takeDamage(stats.meleeDamage, from: position)
+        playMeleeStrikeAnimation(toward: blocker.position)
+        SoundManager.shared.play(.meleeSlash)
+        if let parentNode = parent {
+            BattleEffects.spawnSlashArc(
+                in: parentNode,
+                at: position,
+                facingRight: facingRight,
+                isFriendly: false
+            )
+            let mid = CGPoint(
+                x: (position.x + blocker.position.x) * 0.5,
+                y: (position.y + blocker.position.y) * 0.5 + 26
+            )
+            BattleEffects.spawnMeleeSpark(in: parentNode, at: mid, isBlock: true)
+        }
     }
 
     private func updateHealthBar() {
@@ -397,7 +512,6 @@ final class EnemyNode: SKNode {
         }
     }
 
-    /// 近戰蓄力後撤 + 快速前傾揮砍突襲
     private func playMeleeStrikeAnimation(toward point: CGPoint) {
         let dx = point.x - position.x
         let dy = point.y - position.y

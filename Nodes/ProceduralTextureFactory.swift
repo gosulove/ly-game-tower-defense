@@ -26,7 +26,48 @@ final class ProceduralTextureFactory {
     }
 
     func soldierTexture(isReinforcement: Bool) -> SKTexture {
-        namedTexture("unit_shield_soldier")
+        namedTexture("soldier_idle")
+    }
+
+    // MARK: - Multi-Frame Sprite Sheet Sequences
+
+    func soldierIdleTexture() -> SKTexture {
+        namedTexture("soldier_idle")
+    }
+
+    func soldierWalkTextures() -> [SKTexture] {
+        (1...4).map { namedTexture("soldier_walk_\($0)") }
+    }
+
+    func soldierAttackTextures() -> [SKTexture] {
+        (1...3).map { namedTexture("soldier_attack_\($0)") }
+    }
+
+    func enemyIdleTexture(type: EnemyType) -> SKTexture {
+        switch type {
+        case .shortLegInfantry:
+            return namedTexture("enemy_infantry_idle")
+        default:
+            return enemyTexture(type: type)
+        }
+    }
+
+    func enemyWalkTextures(type: EnemyType) -> [SKTexture]? {
+        switch type {
+        case .shortLegInfantry:
+            return (1...4).map { namedTexture("enemy_infantry_walk_\($0)") }
+        default:
+            return nil
+        }
+    }
+
+    func enemyAttackTextures(type: EnemyType) -> [SKTexture]? {
+        switch type {
+        case .shortLegInfantry:
+            return (1...3).map { namedTexture("enemy_infantry_attack_\($0)") }
+        default:
+            return nil
+        }
     }
 
     func namedTexture(_ name: String) -> SKTexture {

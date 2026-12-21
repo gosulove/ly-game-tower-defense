@@ -13,9 +13,9 @@ struct CharacterCreateView: View {
 
     var body: some View {
         ZStack {
-            // 1. 獨立全屏背景層：同時忽略安全區與系統鍵盤，確保任何狀態下滿屏無白邊、不位移
+            // 1. 獨立全屏背景層：「雲海仙山·軍師營帳」同時忽略安全區與鍵盤，滿屏無白底且永不頂飛
             GeometryReader { bgGeo in
-                Image("bg_char_create")
+                Image("bg_character_create")
                     .resizable()
                     .scaledToFill()
                     .frame(width: bgGeo.size.width, height: bgGeo.size.height)
@@ -23,30 +23,30 @@ struct CharacterCreateView: View {
             }
             .ignoresSafeArea(.all)
 
-            // 2. 前景互動層：忽略鍵盤頂升，保持城樓、名號輸入框與將軍立繪穩定固定
+            // 2. 前景互動層：忽略鍵盤頂升，將名號輸入框、等高將軍卡片與開啟征程穩落於下方石台區域
             GeometryReader { geo in
-                let cardHeight = min(296, max(238, geo.size.height * 0.37))
+                let cardHeight = min(278, max(224, geo.size.height * 0.345))
 
                 VStack(spacing: 0) {
-                    // 上方城樓完整露出保留區，絕不放遮擋標題
+                    // 上方雲海仙山與軍師營帳完整露出區，拉開絕佳層次感
                     Spacer()
-                        .frame(height: max(172, geo.size.height * 0.27))
+                        .frame(height: max(220, geo.size.height * 0.355))
 
                     // 主公名號輸入框 + 右側毛筆隨機命名按鈕
                     nameInputBar
                         .padding(.horizontal, 24)
-                        .padding(.bottom, 16)
+                        .padding(.bottom, 12)
 
-                    // 男將軍 / 女將軍 嚴格等寬等高卡片列（底部木台與名字標籤絕對水平對齊）
+                    // 男將軍 / 女將軍 嚴格等寬等高卡片列（穩落於石台中央，木台與名牌絕對水平對齊）
                     HStack(alignment: .bottom, spacing: 14) {
                         generalSelectionCard(.male, cardHeight: cardHeight)
                         generalSelectionCard(.female, cardHeight: cardHeight)
                     }
                     .padding(.horizontal, 18)
 
-                    Spacer(minLength: 14)
+                    Spacer(minLength: 10)
 
-                    // 底部「開啟征程」主按鈕
+                    // 底部「開啟征程」主按鈕（落於石台階梯正中）
                     Button {
                         isNameFocused = false
                         SoundManager.shared.play(.towerUpgrade)
@@ -58,7 +58,7 @@ struct CharacterCreateView: View {
                             .frame(minWidth: 220)
                     }
                     .buttonStyle(OrnatePrimaryButtonStyle())
-                    .padding(.bottom, max(26, geo.safeAreaInsets.bottom + 14))
+                    .padding(.bottom, max(20, geo.safeAreaInsets.bottom + 10))
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
             }
