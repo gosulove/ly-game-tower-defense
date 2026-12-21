@@ -138,6 +138,7 @@ final class TowerNode: SKNode {
 
         switch towerType {
         case .arrow:
+            SoundManager.shared.play(.arrowShoot)
             let isZhugeCrossbow = level >= 3
             let bolts = max(1, stats.burstCount)
             for idx in 0..<bolts {
@@ -223,14 +224,57 @@ final class TowerNode: SKNode {
         barracksSoldiers.append(soldier)
         sceneRoot.addChild(soldier)
         onSpawnSoldier(soldier)
+        playFireRecoil()
 
         barracksRespawnTimer = barracksSoldiers.count < targetCount ? 0.35 : 5.0
     }
 
+    /// 依防禦塔類型呈現蓄力／回彈／冰霜脈衝動畫
     private func playFireRecoil() {
-        spriteNode.run(SKAction.sequence([
-            SKAction.scale(to: 1.07, duration: 0.06),
-            SKAction.scale(to: 1.0, duration: 0.10)
-        ]))
+        spriteNode.removeAction(forKey: "fireAnim")
+        let action: SKAction
+        switch towerType {
+        case .arrow:
+            action = SKAction.sequence([
+                SKAction.group([
+                    SKAction.scaleX(to: 1.07, duration: 0.05),
+                    SKAction.scaleY(to: 0.92, duration: 0.05)
+                ]),
+                SKAction.group([
+                    SKAction.scaleX(to: 0.98, duration: 0.07),
+                    SKAction.scaleY(to: 1.05, duration: 0.07)
+                ]),
+                SKAction.scale(to: 1.0, duration: 0.08)
+            ])
+        case .catapult:
+            action = SKAction.sequence([
+                SKAction.group([
+                    SKAction.scaleX(to: 1.11, duration: 0.08),
+                    SKAction.scaleY(to: 0.87, duration: 0.08)
+                ]),
+                SKAction.group([
+                    SKAction.scaleX(to: 0.94, duration: 0.09),
+                    SKAction.scaleY(to: 1.12, duration: 0.09)
+                ]),
+                SKAction.scale(to: 1.0, duration: 0.12)
+            ])
+        case .frost:
+            action = SKAction.sequence([
+                SKAction.group([
+                    SKAction.scale(to: 1.09, duration: 0.09),
+                    SKAction.colorize(with: UIColor(red: 0.58, green: 0.92, blue: 1.0, alpha: 1), colorBlendFactor: 0.42, duration: 0.09)
+                ]),
+                SKAction.group([
+                    SKAction.scale(to: 1.0, duration: 0.14),
+                    SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.14)
+                ])
+            ])
+        case .barracks:
+            action = SKAction.sequence([
+                SKAction.scaleY(to: 1.06, duration: 0.08),
+                SKAction.scaleY(to: 1.0, duration: 0.10)
+            ])
+        }
+        spriteNode.run(action, withKey: "fireAnim")
     }
 }

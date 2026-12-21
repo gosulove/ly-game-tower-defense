@@ -16,12 +16,12 @@ final class TowerPadNode: SKNode {
         self.spec = spec
 
         // 保留底圖手繪圓形石台原貌，僅在空位疊加柔和金色呼吸光環提示可點選造塔
-        self.glowRing = SKShapeNode(ellipseOf: CGSize(width: 146, height: 92))
-        self.glowRing.strokeColor = UIColor(red: 1.0, green: 0.93, blue: 0.52, alpha: 0.85)
-        self.glowRing.fillColor = UIColor(red: 1.0, green: 0.96, blue: 0.72, alpha: 0.12)
+        self.glowRing = SKShapeNode(ellipseOf: CGSize(width: 152, height: 96))
+        self.glowRing.strokeColor = UIColor(red: 1.0, green: 0.93, blue: 0.52, alpha: 0.88)
+        self.glowRing.fillColor = UIColor(red: 1.0, green: 0.96, blue: 0.72, alpha: 0.14)
         self.glowRing.lineWidth = 4
 
-        self.selectionRing = SKShapeNode(ellipseOf: CGSize(width: 158, height: 102))
+        self.selectionRing = SKShapeNode(ellipseOf: CGSize(width: 164, height: 106))
         self.selectionRing.strokeColor = UIColor(red: 1.0, green: 0.86, blue: 0.24, alpha: 1.0)
         self.selectionRing.fillColor = UIColor(red: 1.0, green: 0.92, blue: 0.42, alpha: 0.22)
         self.selectionRing.lineWidth = 5
@@ -41,6 +41,20 @@ final class TowerPadNode: SKNode {
             SKAction.fadeAlpha(to: 0.92, duration: 1.05)
         ])
         glowRing.run(SKAction.repeatForever(pulse))
+    }
+
+    /// 放大點擊判定熱區（支援點擊空圓盤或已建防禦塔主體，並友善 iPhone 邊緣塔位）
+    func tapDistance(to worldPoint: CGPoint) -> CGFloat? {
+        let dx = worldPoint.x - position.x
+        let dy = worldPoint.y - position.y
+        // 若已建塔，連同塔身上半部一併納入點擊範圍
+        let centerYOffset: CGFloat = isEmpty ? 0 : 28
+        let adjustedDy = (worldPoint.y - (position.y + centerYOffset))
+        let rx: CGFloat = 104
+        let ry: CGFloat = isEmpty ? 84 : 108
+        let normalized = (dx * dx) / (rx * rx) + (adjustedDy * adjustedDy) / (ry * ry)
+        guard normalized <= 1.0 else { return nil }
+        return hypot(dx, dy)
     }
 
     required init?(coder aDecoder: NSCoder) {

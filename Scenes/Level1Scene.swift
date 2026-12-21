@@ -148,15 +148,15 @@ final class Level1Scene: SKScene {
         Task { @MainActor [weak self] in
             guard let self, let vm = self.viewModel else { return }
             vm.resetForNewBattle()
-            vm.showBanner("第一關：竹林關口 — 準備迎敵！", duration: 2.6)
+            vm.showBanner("第一關：竹林關口 — 準備迎敵！", duration: 2.0)
             vm.showGeneralCue(
                 title: self.playerProfile.name,
                 message: self.playerProfile.gender.openingCheerLine,
                 mood: .cheer,
-                duration: 3.4
+                duration: 2.5
             )
             if let tip = Level1Config.waves.first?.strategistTip {
-                vm.showStrategistCue(message: tip, isFanWave: false, duration: 4.5)
+                vm.showStrategistCue(message: tip, isFanWave: false, duration: 2.5)
             }
         }
     }
@@ -313,12 +313,12 @@ final class Level1Scene: SKScene {
             vm.canCallNextWaveEarly = false
             vm.nextWaveCountdown = nil
             if isBossWave {
-                vm.showBanner("最終波！首領「機關衝車王」來襲！", duration: 3.0)
+                vm.showBanner("最終波！首領「機關衝車王」來襲！", duration: 2.4)
             } else if displayWave > 1 {
-                vm.showBanner("第 \(displayWave) 波敵軍逼近！", duration: 1.8)
+                vm.showBanner("第 \(displayWave) 波敵軍逼近！", duration: 1.6)
             }
             if let tip = spec.strategistTip, displayWave > 1 {
-                vm.showStrategistCue(message: tip, isFanWave: false, duration: 4.4)
+                vm.showStrategistCue(message: tip, isFanWave: false, duration: 2.5)
             }
         }
     }
@@ -331,6 +331,7 @@ final class Level1Scene: SKScene {
         // 提前開波獎勵少量銅錢
         let bonus = max(5, Int(betweenWaveTimer.rounded()) * 2)
         gold += bonus
+        SoundManager.shared.play(.towerSell)
         if let firstPoint = Level1Config.roadWaypoints.first {
             BattleEffects.spawnGoldPopup(in: effectsLayer, at: firstPoint, amount: bonus)
         }
@@ -354,6 +355,7 @@ final class Level1Scene: SKScene {
             defeatedCount += 1
             let reward = enemy.stats.goldReward
             gold += reward
+            SoundManager.shared.play(.enemyDefeat)
             BattleEffects.spawnGoldPopup(in: effectsLayer, at: enemy.position, amount: reward)
             syncHUDToViewModel()
         }
@@ -364,6 +366,7 @@ final class Level1Scene: SKScene {
         enemy.removeFromParent()
 
         lives = max(0, lives - enemy.stats.gateDamage)
+        SoundManager.shared.play(.gateLeakWarning)
         shakeCamera(intensity: enemy.stats.isBoss ? 14 : 7)
 
         let now = lastUpdateTime
@@ -375,7 +378,7 @@ final class Level1Scene: SKScene {
                     title: self.playerProfile.name,
                     message: self.playerProfile.gender.anxiousLeakLine,
                     mood: .anxious,
-                    duration: 3.0
+                    duration: 2.5
                 )
             }
         }
@@ -400,6 +403,7 @@ final class Level1Scene: SKScene {
         isBattleEnded = true
         clearSelection()
         cancelTargetingSkill()
+        SoundManager.shared.play(.victoryFanfare)
         let stars = Level1Config.calculateStars(remainingLives: lives)
 
         Task { @MainActor [weak self] in
@@ -449,6 +453,7 @@ final class Level1Scene: SKScene {
         gold -= type.buildCost
         let tower = TowerNode(padSpec: pad.spec, type: type)
         pad.attachTower(tower)
+        SoundManager.shared.play(.towerBuild)
         clearSelection()
         syncHUDToViewModel()
     }
@@ -470,6 +475,7 @@ final class Level1Scene: SKScene {
 
         gold -= upgradeCost
         tower.upgrade()
+        SoundManager.shared.play(.towerUpgrade)
 
         if tower.towerType == .arrow && tower.level == 3 {
             Task { @MainActor [weak self] in
@@ -490,6 +496,7 @@ final class Level1Scene: SKScene {
 
         let refund = tower.towerType.sellRefund(at: tower.level)
         gold += refund
+        SoundManager.shared.play(.towerSell)
         BattleEffects.spawnGoldPopup(in: effectsLayer, at: pad.position, amount: refund)
         pad.removeTower()
         clearSelection()
@@ -547,12 +554,12 @@ final class Level1Scene: SKScene {
         guard isSkillReady(skill) else { return }
         cancelTargetingSkill()
 
-        // 諸葛亮軍師揮扇閃現演出（方案 A）
+        // 諸葛亮軍師揮扇閃現演出（方案 A，2.5 秒自動淡出）
         Task { @MainActor [weak self] in
             self?.viewModel?.showStrategistCue(
                 message: skill.castVoiceLine,
                 isFanWave: true,
-                duration: 2.8
+                duration: 2.5
             )
         }
 
@@ -566,6 +573,7 @@ final class Level1Scene: SKScene {
                 radius: ActiveSkillType.boulderRadius
             ) { [weak self] in
                 guard let self else { return }
+                SoundManager.shared.play(.skillRollingBoulder)
                 self.shakeCamera(intensity: 11)
                 for enemy in self.enemies where !enemy.isDead && !enemy.reachedGoal {
                     let dist = hypot(enemy.position.x - impactPoint.x, enemy.position.y - impactPoint.y)
@@ -578,6 +586,7 @@ final class Level1Scene: SKScene {
 
         case .summonReinforcements:
             reinforcementsCooldown = ActiveSkillType.summonReinforcements.cooldown
+            SoundManager.shared.play(.skillReinforcements)
             let summonCenter = nearestRoadPoint(to: rawPoint)
             BattleEffects.spawnSummonCircle(in: effectsLayer, at: summonCenter)
 
@@ -690,11 +699,16 @@ final class Level1Scene: SKScene {
             return
         }
 
-        // 檢查是否點擊 8 個固定造塔位之一
-        let tapRadius: CGFloat = 78
-        if let tappedPad = towerPads
-            .min(by: { hypot($0.position.x - location.x, $0.position.y - location.y) < hypot($1.position.x - location.x, $1.position.y - location.y) }),
-           hypot(tappedPad.position.x - location.x, tappedPad.position.y - location.y) <= tapRadius {
+        // 檢查是否點擊任意圓形造塔位（含放大熱區與右側橋邊塔位）
+        let hitPad = towerPads
+            .compactMap { pad -> (TowerPadNode, CGFloat)? in
+                guard let dist = pad.tapDistance(to: location) else { return nil }
+                return (pad, dist)
+            }
+            .min(by: { $0.1 < $1.1 })?
+            .0
+
+        if let tappedPad = hitPad {
             selectPad(tappedPad)
         } else {
             clearSelection()

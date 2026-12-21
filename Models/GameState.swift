@@ -115,7 +115,7 @@ public final class BattleViewModel: ObservableObject {
         cooldownRemaining(for: skill) <= 0.05
     }
 
-    public func showGeneralCue(title: String, message: String, mood: GeneralMood, duration: TimeInterval = 3.2) {
+    public func showGeneralCue(title: String, message: String, mood: GeneralMood, duration: TimeInterval = 2.5) {
         generalDismissTask?.cancel()
         generalCue = CharacterCue(title: title, message: message, mood: mood)
         generalDismissTask = Task { [weak self] in
@@ -125,7 +125,12 @@ public final class BattleViewModel: ObservableObject {
         }
     }
 
-    public func showStrategistCue(message: String, isFanWave: Bool = false, duration: TimeInterval = 4.0) {
+    public func dismissGeneralCue() {
+        generalDismissTask?.cancel()
+        generalCue = nil
+    }
+
+    public func showStrategistCue(message: String, isFanWave: Bool = false, duration: TimeInterval = 2.5) {
         strategistDismissTask?.cancel()
         strategistCue = CharacterCue(title: "諸葛亮", message: message, mood: .cheer, isFanWave: isFanWave)
         strategistDismissTask = Task { [weak self] in
@@ -135,7 +140,12 @@ public final class BattleViewModel: ObservableObject {
         }
     }
 
-    public func showBanner(_ text: String, duration: TimeInterval = 2.4) {
+    public func dismissStrategistCue() {
+        strategistDismissTask?.cancel()
+        strategistCue = nil
+    }
+
+    public func showBanner(_ text: String, duration: TimeInterval = 2.0) {
         bannerDismissTask?.cancel()
         transientBanner = text
         bannerDismissTask = Task { [weak self] in

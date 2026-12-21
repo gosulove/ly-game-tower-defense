@@ -1,7 +1,7 @@
 import SpriteKit
 import UIKit
 
-/// 敵軍單位節點（採用高清手繪透明 PNG、頭頂血條、冰霜減速與近戰攔截）
+/// 敵軍單位節點（Q 版搖擺走路動畫、水平翻轉、受擊閃白微震、近戰前傾攻擊與火花特效）
 final class EnemyNode: SKNode {
     let enemyType: EnemyType
     let stats: EnemyStats
@@ -21,8 +21,10 @@ final class EnemyNode: SKNode {
     // 近戰攔截狀態（與小盾兵交戰時停下對打）
     weak var blockingSoldier: SoldierNode?
     private var meleeCooldown: TimeInterval = 0
+    private var isWalkingAnimActive: Bool = false
 
-    // 視覺子節點
+    // 視覺子節點（以 flipContainer 負責左右翻轉，spriteNode 獨立負責搖擺與伸縮動畫，互不干擾）
+    private let flipContainer = SKNode()
     private let spriteNode: SKSpriteNode
     private let hpBarBackground: SKSpriteNode
     private let hpBarFill: SKSpriteNode
@@ -88,8 +90,9 @@ final class EnemyNode: SKNode {
         self.position = waypoints.first ?? .zero
         self.zPosition = 60
 
+        flipContainer.addChild(spriteNode)
         addChild(frostOverlay)
-        addChild(spriteNode)
+        addChild(flipContainer)
         addChild(hpBarBackground)
 
         if type.stats.isBoss {
@@ -102,12 +105,7 @@ final class EnemyNode: SKNode {
             addChild(bossTag)
         }
 
-        // Q 版行進輕微彈跳感
-        let bounce = SKAction.sequence([
-            SKAction.moveBy(x: 0, y: type.stats.isBoss ? 3 : 5, duration: 0.20),
-            SKAction.moveBy(x: 0, y: type.stats.isBoss ? -3 : -5, duration: 0.20)
-        ])
-        spriteNode.run(SKAction.repeatForever(bounce))
+        startWalkAnimation()
     }
 
     required init?(coder aDecoder: NSCoder) {
@@ -127,16 +125,30 @@ final class EnemyNode: SKNode {
             }
         }
 
+        // 近戰交戰狀態：面向小盾兵並施展前傾攻擊
         if let blocker = blockingSoldier, !blocker.isDead, blocker.parent != nil {
+            stopWalkAnimation()
+            let dx = blocker.position.x - position.x
+            if abs(dx) > 1 {
+                setFacing(movingRight: dx > 0)
+            }
             meleeCooldown -= dt
             if meleeCooldown <= 0 {
                 meleeCooldown = stats.meleeInterval
-                blocker.takeDamage(stats.meleeDamage)
-                playMeleeNudge(toward: blocker.position)
+                blocker.takeDamage(stats.meleeDamage, from: position)
+                playMeleeStrikeAnimation(toward: blocker.position)
+                if let parentNode = parent {
+                    let mid = CGPoint(
+                        x: (position.x + blocker.position.x) * 0.5,
+                        y: (position.y + blocker.position.y) * 0.5 + 24
+                    )
+                    BattleEffects.spawnMeleeSpark(in: parentNode, at: mid, isBlock: true)
+                }
             }
             return
         } else {
             blockingSoldier = nil
+            startWalkAnimation()
         }
 
         guard waypointIndex < waypoints.count else {
@@ -152,9 +164,7 @@ final class EnemyNode: SKNode {
         let step = effectiveSpeed * CGFloat(dt)
 
         if abs(dx) > 1.5 {
-            let movingRight = dx > 0
-            let shouldFlip = (movingRight != enemyType.defaultFacesRight)
-            spriteNode.xScale = shouldFlip ? -1 : 1
+            setFacing(movingRight: dx > 0)
         }
 
         if distance <= step {
@@ -184,9 +194,10 @@ final class EnemyNode: SKNode {
         currentHP = max(0, currentHP - finalDamage)
         updateHealthBar()
 
+        // 受擊閃白 + 微震回饋
         spriteNode.removeAction(forKey: "hitFlash")
         let flash = SKAction.sequence([
-            SKAction.colorize(with: .white, colorBlendFactor: 0.65, duration: 0.05),
+            SKAction.colorize(with: .white, colorBlendFactor: 0.72, duration: 0.045),
             SKAction.colorize(
                 with: slowRemaining > 0 ? UIColor(red: 0.45, green: 0.85, blue: 1.0, alpha: 1) : .white,
                 colorBlendFactor: slowRemaining > 0 ? 0.35 : 0.0,
@@ -194,6 +205,14 @@ final class EnemyNode: SKNode {
             )
         ])
         spriteNode.run(flash, withKey: "hitFlash")
+
+        flipContainer.removeAction(forKey: "hitShake")
+        let shake = SKAction.sequence([
+            SKAction.moveBy(x: -4, y: 0, duration: 0.03),
+            SKAction.moveBy(x: 8, y: 0, duration: 0.035),
+            SKAction.move(to: .zero, duration: 0.035)
+        ])
+        flipContainer.run(shake, withKey: "hitShake")
 
         if currentHP <= 0 {
             isDead = true
@@ -215,6 +234,85 @@ final class EnemyNode: SKNode {
         spriteNode.colorBlendFactor = 0.35
     }
 
+    private func setFacing(movingRight: Bool) {
+        let shouldFlip = (movingRight != enemyType.defaultFacesRight)
+        flipContainer.xScale = shouldFlip ? -1 : 1
+    }
+
+    /// Q 版搖擺走路動畫：左右傾擺 + 上下彈跳 + 輕微壓縮伸展
+    private func startWalkAnimation() {
+        guard !isWalkingAnimActive else { return }
+        isWalkingAnimActive = true
+
+        let stepDur: TimeInterval
+        let tiltAngle: CGFloat
+        let hopHeight: CGFloat
+        let squashY: CGFloat
+
+        switch enemyType {
+        case .maskedBandit:
+            stepDur = 0.14
+            tiltAngle = 0.09
+            hopHeight = 7
+            squashY = 0.93
+        case .shortLegInfantry:
+            stepDur = 0.17
+            tiltAngle = 0.08
+            hopHeight = 6
+            squashY = 0.94
+        case .woodenHorseCavalry:
+            stepDur = 0.16
+            tiltAngle = 0.07
+            hopHeight = 8
+            squashY = 0.95
+        case .heavyShieldFatty:
+            stepDur = 0.25
+            tiltAngle = 0.055
+            hopHeight = 4
+            squashY = 0.95
+        case .siegeRamBoss:
+            stepDur = 0.24
+            tiltAngle = 0.03
+            hopHeight = 3.5
+            squashY = 0.97
+        }
+
+        let stepLeft = SKAction.group([
+            SKAction.rotate(toAngle: tiltAngle, duration: stepDur),
+            SKAction.sequence([
+                SKAction.moveTo(y: hopHeight, duration: stepDur * 0.5),
+                SKAction.moveTo(y: 0, duration: stepDur * 0.5)
+            ]),
+            SKAction.sequence([
+                SKAction.scaleY(to: 1.05, duration: stepDur * 0.5),
+                SKAction.scaleY(to: squashY, duration: stepDur * 0.5)
+            ])
+        ])
+        let stepRight = SKAction.group([
+            SKAction.rotate(toAngle: -tiltAngle, duration: stepDur),
+            SKAction.sequence([
+                SKAction.moveTo(y: hopHeight, duration: stepDur * 0.5),
+                SKAction.moveTo(y: 0, duration: stepDur * 0.5)
+            ]),
+            SKAction.sequence([
+                SKAction.scaleY(to: 1.05, duration: stepDur * 0.5),
+                SKAction.scaleY(to: squashY, duration: stepDur * 0.5)
+            ])
+        ])
+        spriteNode.run(SKAction.repeatForever(SKAction.sequence([stepLeft, stepRight])), withKey: "walkCycle")
+    }
+
+    private func stopWalkAnimation() {
+        guard isWalkingAnimActive else { return }
+        isWalkingAnimActive = false
+        spriteNode.removeAction(forKey: "walkCycle")
+        spriteNode.run(SKAction.group([
+            SKAction.rotate(toAngle: 0, duration: 0.08),
+            SKAction.moveTo(y: 0, duration: 0.08),
+            SKAction.scale(to: 1.0, duration: 0.08)
+        ]))
+    }
+
     private func updateHealthBar() {
         let ratio = max(0, min(1, CGFloat(currentHP) / CGFloat(maxHP)))
         hpBarFill.size.width = hpBarWidth * ratio
@@ -227,18 +325,35 @@ final class EnemyNode: SKNode {
         }
     }
 
-    private func playMeleeNudge(toward point: CGPoint) {
+    /// 近戰對打前傾突擊動作
+    private func playMeleeStrikeAnimation(toward point: CGPoint) {
         let dx = point.x - position.x
         let dy = point.y - position.y
         let len = max(1, hypot(dx, dy))
-        let nudge = SKAction.sequence([
-            SKAction.moveBy(x: (dx / len) * 8, y: (dy / len) * 8, duration: 0.08),
-            SKAction.moveBy(x: -(dx / len) * 8, y: -(dy / len) * 8, duration: 0.10)
+        let nx = (dx / len) * 14
+        let ny = (dy / len) * 14
+        let leanAngle: CGFloat = dx >= 0 ? -0.14 : 0.14
+
+        flipContainer.removeAction(forKey: "meleeLunge")
+        let strike = SKAction.sequence([
+            SKAction.group([
+                SKAction.moveBy(x: -nx * 0.3, y: -ny * 0.3, duration: 0.06),
+                SKAction.rotate(toAngle: -leanAngle * 0.5, duration: 0.06)
+            ]),
+            SKAction.group([
+                SKAction.move(to: CGPoint(x: nx, y: ny), duration: 0.08),
+                SKAction.rotate(toAngle: leanAngle, duration: 0.08)
+            ]),
+            SKAction.group([
+                SKAction.move(to: .zero, duration: 0.12),
+                SKAction.rotate(toAngle: 0, duration: 0.12)
+            ])
         ])
-        spriteNode.run(nudge)
+        flipContainer.run(strike, withKey: "meleeLunge")
     }
 
     private func playDeathAnimation() {
+        stopWalkAnimation()
         hpBarBackground.isHidden = true
         frostOverlay.isHidden = true
         run(SKAction.sequence([

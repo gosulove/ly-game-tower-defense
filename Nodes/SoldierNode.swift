@@ -1,12 +1,18 @@
 import SpriteKit
 import UIKit
 
-/// 小盾兵節點（全面採用高清透明素材 unit_shield_soldier，支援兵營駐守與限時援軍光環）
+/// 小盾兵節點（待機呼吸戒備動態、奔跑跳躍、前傾揮劍突刺、盾牌格擋微震與火花特效）
 final class SoldierNode: SKNode {
+    private enum MotionState {
+        case idle
+        case moving
+        case fighting
+    }
+
     let maxHP: Int
     private(set) var currentHP: Int
     let attackDamage: Int
-    let attackInterval: TimeInterval = 0.95
+    let attackInterval: TimeInterval = 0.92
     let rallyPoint: CGPoint
     let isTemporaryReinforcement: Bool
     private var lifetimeRemaining: TimeInterval?
@@ -14,7 +20,9 @@ final class SoldierNode: SKNode {
     private(set) var isDead: Bool = false
     weak var engagedEnemy: EnemyNode?
     private var attackCooldown: TimeInterval = 0
+    private var motionState: MotionState = .idle
 
+    private let flipContainer = SKNode()
     private let spriteNode: SKSpriteNode
     private let hpBarBg: SKSpriteNode
     private let hpBarFill: SKSpriteNode
@@ -59,8 +67,7 @@ final class SoldierNode: SKNode {
         self.zPosition = 62
 
         if isTemporaryReinforcement {
-            // 援軍腳下金色光環以區分兵營常駐小盾兵
-            let aura = SKShapeNode(ellipseOf: CGSize(width: 64, height: 24))
+            let aura = SKShapeNode(ellipseOf: CGSize(width: 66, height: 24))
             aura.fillColor = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 0.28)
             aura.strokeColor = UIColor(red: 1.0, green: 0.90, blue: 0.42, alpha: 0.95)
             aura.lineWidth = 2.4
@@ -69,8 +76,12 @@ final class SoldierNode: SKNode {
             addChild(aura)
         }
 
-        addChild(spriteNode)
+        flipContainer.addChild(spriteNode)
+        addChild(flipContainer)
         addChild(hpBarBg)
+
+        // 生成後立刻進入持續戒備呼吸待機動作
+        applyIdleGuardAnimation()
     }
 
     required init?(coder aDecoder: NSCoder) {
@@ -94,7 +105,7 @@ final class SoldierNode: SKNode {
         }
 
         if engagedEnemy == nil {
-            let aggroRadius: CGFloat = 135
+            let aggroRadius: CGFloat = 140
             if let candidate = enemies
                 .filter({ !$0.isDead && !$0.reachedGoal && ($0.blockingSoldier == nil || $0.blockingSoldier === self) })
                 .filter({ hypot($0.position.x - rallyPoint.x, $0.position.y - rallyPoint.y) <= aggroRadius })
@@ -109,16 +120,26 @@ final class SoldierNode: SKNode {
             let desiredOffset: CGFloat = enemy.position.x >= position.x ? -34 : 34
             let engagePoint = CGPoint(x: enemy.position.x + desiredOffset, y: enemy.position.y)
             let dist = hypot(engagePoint.x - position.x, engagePoint.y - position.y)
-            spriteNode.xScale = enemy.position.x >= position.x ? 1 : -1
+            flipContainer.xScale = enemy.position.x >= position.x ? 1 : -1
 
             if dist > 16 {
-                moveToward(engagePoint, speed: 155, dt: dt)
+                setMotionState(.moving)
+                moveToward(engagePoint, speed: 162, dt: dt)
             } else {
+                setMotionState(.fighting)
                 attackCooldown -= dt
                 if attackCooldown <= 0 {
                     attackCooldown = attackInterval
                     let result = enemy.takeDamage(attackDamage)
-                    playSlashAnimation(toward: enemy.position)
+                    playSlashThrustAnimation(toward: enemy.position)
+                    SoundManager.shared.play(.meleeSlash)
+                    if let parentNode = parent {
+                        let clashPoint = CGPoint(
+                            x: (position.x + enemy.position.x) * 0.5,
+                            y: (position.y + enemy.position.y) * 0.5 + 26
+                        )
+                        BattleEffects.spawnMeleeSpark(in: parentNode, at: clashPoint, isBlock: false)
+                    }
                     onEnemyDamaged?(enemy, result.appliedDamage, result.killed)
                     if result.killed {
                         engagedEnemy = nil
@@ -128,18 +149,42 @@ final class SoldierNode: SKNode {
         } else {
             let distHome = hypot(rallyPoint.x - position.x, rallyPoint.y - position.y)
             if distHome > 6 {
-                moveToward(rallyPoint, speed: 135, dt: dt)
+                setMotionState(.moving)
+                moveToward(rallyPoint, speed: 140, dt: dt)
+            } else {
+                setMotionState(.idle)
             }
         }
 
         zPosition = 60 + (1000 - position.y) * 0.02
     }
 
-    func takeDamage(_ amount: Int) {
+    func takeDamage(_ amount: Int, from attackerPoint: CGPoint? = nil) {
         guard !isDead else { return }
         currentHP = max(0, currentHP - amount)
         let ratio = max(0, min(1, CGFloat(currentHP) / CGFloat(maxHP)))
         hpBarFill.size.width = hpWidth * ratio
+
+        // 盾牌格擋微震與短暫閃光回饋
+        let knockDir: CGFloat = (attackerPoint.map { $0.x >= position.x ? -1 : 1 }) ?? -1
+        flipContainer.removeAction(forKey: "shieldBlock")
+        let blockShake = SKAction.sequence([
+            SKAction.group([
+                SKAction.moveBy(x: knockDir * 6, y: 0, duration: 0.045),
+                SKAction.rotate(toAngle: knockDir * 0.08, duration: 0.045)
+            ]),
+            SKAction.group([
+                SKAction.move(to: .zero, duration: 0.08),
+                SKAction.rotate(toAngle: 0, duration: 0.08)
+            ])
+        ])
+        flipContainer.run(blockShake, withKey: "shieldBlock")
+
+        spriteNode.removeAction(forKey: "blockFlash")
+        spriteNode.run(SKAction.sequence([
+            SKAction.colorize(with: UIColor(red: 1.0, green: 0.94, blue: 0.65, alpha: 1), colorBlendFactor: 0.55, duration: 0.05),
+            SKAction.colorize(with: .white, colorBlendFactor: 0.0, duration: 0.09)
+        ]), withKey: "blockFlash")
 
         if currentHP <= 0 {
             die()
@@ -159,6 +204,85 @@ final class SoldierNode: SKNode {
         removeFromParent()
     }
 
+    // MARK: - Animation States
+
+    private func setMotionState(_ next: MotionState) {
+        guard next != motionState else { return }
+        motionState = next
+        spriteNode.removeAction(forKey: "motionLoop")
+
+        switch next {
+        case .idle:
+            applyIdleGuardAnimation()
+        case .moving:
+            applyRunBounceAnimation()
+        case .fighting:
+            applyCombatReadyAnimation()
+        }
+    }
+
+    /// 待機（Idle）戒備呼吸動畫：持續呼吸起伏 + 輕微浮動 + 左右重心晃動
+    private func applyIdleGuardAnimation() {
+        let phaseOffset = Double.random(in: 0...0.35)
+        let inhale = SKAction.group([
+            SKAction.scaleY(to: 1.055, duration: 0.52),
+            SKAction.scaleX(to: 0.97, duration: 0.52),
+            SKAction.moveTo(y: 3.5, duration: 0.52),
+            SKAction.rotate(toAngle: 0.038, duration: 0.52)
+        ])
+        inhale.timingMode = .easeInEaseOut
+
+        let exhale = SKAction.group([
+            SKAction.scaleY(to: 0.955, duration: 0.52),
+            SKAction.scaleX(to: 1.03, duration: 0.52),
+            SKAction.moveTo(y: 0.0, duration: 0.52),
+            SKAction.rotate(toAngle: -0.038, duration: 0.52)
+        ])
+        exhale.timingMode = .easeInEaseOut
+
+        let loop = SKAction.sequence([
+            SKAction.wait(forDuration: phaseOffset),
+            SKAction.repeatForever(SKAction.sequence([inhale, exhale]))
+        ])
+        spriteNode.run(loop, withKey: "motionLoop")
+    }
+
+    /// 奔跑接敵／歸隊小跳步動畫
+    private func applyRunBounceAnimation() {
+        let hop1 = SKAction.group([
+            SKAction.rotate(toAngle: 0.08, duration: 0.14),
+            SKAction.sequence([
+                SKAction.moveTo(y: 6.5, duration: 0.07),
+                SKAction.moveTo(y: 0, duration: 0.07)
+            ]),
+            SKAction.scaleY(to: 1.04, duration: 0.07)
+        ])
+        let hop2 = SKAction.group([
+            SKAction.rotate(toAngle: -0.08, duration: 0.14),
+            SKAction.sequence([
+                SKAction.moveTo(y: 6.5, duration: 0.07),
+                SKAction.moveTo(y: 0, duration: 0.07)
+            ]),
+            SKAction.scaleY(to: 0.96, duration: 0.07)
+        ])
+        spriteNode.run(SKAction.repeatForever(SKAction.sequence([hop1, hop2])), withKey: "motionLoop")
+    }
+
+    /// 接戰戒備微幅蓄力
+    private func applyCombatReadyAnimation() {
+        let t1 = SKAction.group([
+            SKAction.scaleY(to: 1.04, duration: 0.28),
+            SKAction.moveTo(y: 2, duration: 0.28),
+            SKAction.rotate(toAngle: 0.02, duration: 0.28)
+        ])
+        let t2 = SKAction.group([
+            SKAction.scaleY(to: 0.96, duration: 0.28),
+            SKAction.moveTo(y: 0, duration: 0.28),
+            SKAction.rotate(toAngle: -0.02, duration: 0.28)
+        ])
+        spriteNode.run(SKAction.repeatForever(SKAction.sequence([t1, t2])), withKey: "motionLoop")
+    }
+
     private func moveToward(_ target: CGPoint, speed: CGFloat, dt: TimeInterval) {
         let dx = target.x - position.x
         let dy = target.y - position.y
@@ -167,18 +291,38 @@ final class SoldierNode: SKNode {
         let step = min(dist, speed * CGFloat(dt))
         position = CGPoint(x: position.x + (dx / dist) * step, y: position.y + (dy / dist) * step)
         if abs(dx) > 1 {
-            spriteNode.xScale = dx >= 0 ? 1 : -1
+            flipContainer.xScale = dx >= 0 ? 1 : -1
         }
     }
 
-    private func playSlashAnimation(toward point: CGPoint) {
+    /// 近戰前傾突刺 + 揮劍後坐力動畫
+    private func playSlashThrustAnimation(toward point: CGPoint) {
         let dx = point.x - position.x
         let dy = point.y - position.y
         let len = max(1, hypot(dx, dy))
-        spriteNode.run(SKAction.sequence([
-            SKAction.moveBy(x: (dx / len) * 9, y: (dy / len) * 9, duration: 0.08),
-            SKAction.moveBy(x: -(dx / len) * 9, y: -(dy / len) * 9, duration: 0.10)
-        ]))
+        let nx = (dx / len) * 16
+        let ny = (dy / len) * 16
+        let lungeTilt: CGFloat = dx >= 0 ? -0.18 : 0.18
+
+        flipContainer.removeAction(forKey: "slashLunge")
+        let sequence = SKAction.sequence([
+            // 蓄力微退
+            SKAction.group([
+                SKAction.move(to: CGPoint(x: -nx * 0.28, y: -ny * 0.28), duration: 0.055),
+                SKAction.rotate(toAngle: -lungeTilt * 0.5, duration: 0.055)
+            ]),
+            // 迅捷前傾突刺
+            SKAction.group([
+                SKAction.move(to: CGPoint(x: nx, y: ny), duration: 0.075),
+                SKAction.rotate(toAngle: lungeTilt, duration: 0.075)
+            ]),
+            // 後坐力收劍回正
+            SKAction.group([
+                SKAction.move(to: .zero, duration: 0.12),
+                SKAction.rotate(toAngle: 0, duration: 0.12)
+            ])
+        ])
+        flipContainer.run(sequence, withKey: "slashLunge")
     }
 
     private func die() {

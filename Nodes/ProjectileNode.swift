@@ -198,6 +198,7 @@ final class ProjectileNode: SKNode {
             }
 
         case .boulder(let splashRadius):
+            SoundManager.shared.play(.catapultExplosion)
             BattleEffects.spawnExplosion(in: effectsParent, at: targetPoint, radius: splashRadius)
             for enemy in enemies where !enemy.isDead && !enemy.reachedGoal {
                 let dist = hypot(enemy.position.x - targetPoint.x, enemy.position.y - targetPoint.y)
@@ -208,6 +209,7 @@ final class ProjectileNode: SKNode {
             }
 
         case .frost(let splashRadius, let slowFactor, let slowDuration):
+            SoundManager.shared.play(.frostSlow)
             BattleEffects.spawnFrostNova(in: effectsParent, at: targetPoint, radius: splashRadius)
             for enemy in enemies where !enemy.isDead && !enemy.reachedGoal {
                 let dist = hypot(enemy.position.x - targetPoint.x, enemy.position.y - targetPoint.y)

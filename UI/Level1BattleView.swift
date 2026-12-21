@@ -52,11 +52,13 @@ struct Level1BattleView: View {
                 onCallNextWaveEarly: { scene?.callNextWaveEarly() }
             )
 
-            // 3. 角色演出層（主公氣氛氣泡 + 諸葛亮關鍵波次提示／施法揮扇）
+            // 3. 角色演出層（主公氣泡位於技能列上方 + 諸葛亮右上緊湊提示，支援點擊關閉）
             CharacterCueOverlayView(
                 generalGender: playerProfile.gender,
                 generalCue: viewModel.generalCue,
-                strategistCue: viewModel.strategistCue
+                strategistCue: viewModel.strategistCue,
+                onDismissStrategist: { viewModel.dismissStrategistCue() },
+                onDismissGeneral: { viewModel.dismissGeneralCue() }
             )
 
             // 4. 造塔位建造 / 升級 / 出售面板

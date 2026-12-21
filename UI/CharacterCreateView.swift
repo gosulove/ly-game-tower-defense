@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// 首次啟動創角與命名畫面（高清古風城樓背景 + 真實透明 PNG 男/女將軍立繪，上方城樓完整露出不遮擋）
+/// 首次啟動創角與命名畫面
+/// - 全屏背景鎖定（含忽略鍵盤與安全區），杜絕上下白邊與鍵盤彈出頂飛頁面
+/// - 男/女將軍卡片嚴格等寬等高，木質底座與名字標籤始終對齊同一水平線
 struct CharacterCreateView: View {
     @ObservedObject var profileStore: PlayerProfileStore
     let onComplete: () -> Void
@@ -10,30 +12,35 @@ struct CharacterCreateView: View {
     @FocusState private var isNameFocused: Bool
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                // 高清古風手繪城樓與竹林遠景背景（移除舊幾何方塊）
+        ZStack {
+            // 1. 獨立全屏背景層：同時忽略安全區與系統鍵盤，確保任何狀態下滿屏無白邊、不位移
+            GeometryReader { bgGeo in
                 Image("bg_char_create")
                     .resizable()
                     .scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height)
+                    .frame(width: bgGeo.size.width, height: bgGeo.size.height)
                     .clipped()
-                    .ignoresSafeArea()
+            }
+            .ignoresSafeArea(.all)
+
+            // 2. 前景互動層：忽略鍵盤頂升，保持城樓、名號輸入框與將軍立繪穩定固定
+            GeometryReader { geo in
+                let cardHeight = min(296, max(238, geo.size.height * 0.37))
 
                 VStack(spacing: 0) {
-                    // 上方城樓完整露出保留區，不放任何遮擋標題
+                    // 上方城樓完整露出保留區，絕不放遮擋標題
                     Spacer()
-                        .frame(height: max(180, geo.size.height * 0.28))
+                        .frame(height: max(172, geo.size.height * 0.27))
 
                     // 主公名號輸入框 + 右側毛筆隨機命名按鈕
                     nameInputBar
                         .padding(.horizontal, 24)
                         .padding(.bottom, 16)
 
-                    // 男將軍 / 女將軍 高清透明立繪 + 木台選擇區
-                    HStack(spacing: 14) {
-                        generalSelectionCard(.male, maxCardHeight: min(285, geo.size.height * 0.36))
-                        generalSelectionCard(.female, maxCardHeight: min(285, geo.size.height * 0.36))
+                    // 男將軍 / 女將軍 嚴格等寬等高卡片列（底部木台與名字標籤絕對水平對齊）
+                    HStack(alignment: .bottom, spacing: 14) {
+                        generalSelectionCard(.male, cardHeight: cardHeight)
+                        generalSelectionCard(.female, cardHeight: cardHeight)
                     }
                     .padding(.horizontal, 18)
 
@@ -42,6 +49,7 @@ struct CharacterCreateView: View {
                     // 底部「開啟征程」主按鈕
                     Button {
                         isNameFocused = false
+                        SoundManager.shared.play(.towerUpgrade)
                         profileStore.createProfile(name: commanderName, gender: selectedGender)
                         onComplete()
                     } label: {
@@ -50,12 +58,15 @@ struct CharacterCreateView: View {
                             .frame(minWidth: 220)
                     }
                     .buttonStyle(OrnatePrimaryButtonStyle())
-                    .padding(.bottom, max(24, geo.safeAreaInsets.bottom + 14))
+                    .padding(.bottom, max(26, geo.safeAreaInsets.bottom + 14))
                 }
+                .frame(width: geo.size.width, height: geo.size.height)
             }
-            .onTapGesture {
-                isNameFocused = false
-            }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            isNameFocused = false
         }
     }
 
@@ -73,6 +84,9 @@ struct CharacterCreateView: View {
             .foregroundColor(AncientTheme.inkBrown)
             .focused($isNameFocused)
             .submitLabel(.done)
+            .onSubmit {
+                isNameFocused = false
+            }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .background(
@@ -82,6 +96,7 @@ struct CharacterCreateView: View {
 
             // 右側毛筆隨機命名按鈕
             Button {
+                SoundManager.shared.play(.towerBuild)
                 commanderName = PlayerProfileStore.randomCommanderName(for: selectedGender)
             } label: {
                 ZStack {
@@ -117,18 +132,23 @@ struct CharacterCreateView: View {
         )
     }
 
-    // MARK: - General Pedestal Card
+    // MARK: - Equal-Size General Pedestal Card
 
-    private func generalSelectionCard(_ gender: GeneralGender, maxCardHeight: CGFloat) -> some View {
+    private func generalSelectionCard(_ gender: GeneralGender, cardHeight: CGFloat) -> some View {
         let isSelected = selectedGender == gender
+        let badgeHeight: CGFloat = 28
+        let nameplateHeight: CGFloat = 36
+        let stageHeight = max(144, cardHeight - badgeHeight - nameplateHeight - 34)
+        let heroHeight = max(116, stageHeight - 22)
 
         return Button {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+            SoundManager.shared.play(.towerBuild)
+            withAnimation(.spring(response: 0.26, dampingFraction: 0.78)) {
                 selectedGender = gender
             }
         } label: {
             VStack(spacing: 8) {
-                // 特性標籤（攻守兼備 / 迅捷破敵）
+                // 1. 固定高度特性標籤（攻守兼備 / 迅捷破敵）
                 HStack(spacing: 5) {
                     Image(systemName: gender == .male ? "shield.fill" : "bolt.fill")
                         .font(.system(size: 12, weight: .bold))
@@ -138,16 +158,30 @@ struct CharacterCreateView: View {
                         .foregroundColor(AncientTheme.parchmentLight)
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 5)
+                .frame(height: badgeHeight)
                 .background(
                     Capsule()
                         .fill(AncientTheme.woodMedium)
                         .overlay(Capsule().stroke(AncientTheme.goldBright.opacity(0.8), lineWidth: 1.5))
                 )
 
-                // 高清手繪透明立繪 + 發光木質底座
+                // 2. 固定高度角色立繪與底座區（底部木台絕對水平對齊）
                 ZStack(alignment: .bottom) {
-                    // 木質底座與選中光暈
+                    if isSelected {
+                        Ellipse()
+                            .fill(
+                                RadialGradient(
+                                    colors: [AncientTheme.goldBright.opacity(0.58), .clear],
+                                    center: .center,
+                                    startRadius: 8,
+                                    endRadius: 82
+                                )
+                            )
+                            .frame(height: stageHeight * 0.82)
+                            .offset(y: -18)
+                    }
+
+                    // 固定高度木質底座
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(
                             LinearGradient(
@@ -159,7 +193,7 @@ struct CharacterCreateView: View {
                         .frame(height: 36)
                         .overlay(
                             Ellipse()
-                                .fill(isSelected ? AncientTheme.goldBright.opacity(0.75) : Color.white.opacity(0.20))
+                                .fill(isSelected ? AncientTheme.goldBright.opacity(0.78) : Color.white.opacity(0.20))
                                 .frame(height: 18)
                                 .padding(.horizontal, 14)
                                 .offset(y: -4)
@@ -169,35 +203,29 @@ struct CharacterCreateView: View {
                                 .stroke(isSelected ? AncientTheme.goldBright : AncientTheme.woodDark, lineWidth: 2.5)
                         )
 
-                    if isSelected {
-                        Ellipse()
-                            .fill(
-                                RadialGradient(
-                                    colors: [AncientTheme.goldBright.opacity(0.55), .clear],
-                                    center: .center,
-                                    startRadius: 8,
-                                    endRadius: 82
-                                )
-                            )
-                            .frame(height: 150)
-                            .offset(y: -20)
-                    }
-
+                    // 高清透明立繪（雙側等高、底部貼齊木台）
                     Image(gender.assetName)
                         .resizable()
                         .scaledToFit()
-                        .frame(height: max(150, maxCardHeight - 76))
-                        .shadow(color: isSelected ? AncientTheme.goldBright.opacity(0.55) : AncientTheme.inkBrown.opacity(0.35), radius: isSelected ? 10 : 4, x: 0, y: 4)
+                        .frame(maxWidth: .infinity, minHeight: heroHeight, maxHeight: heroHeight, alignment: .bottom)
+                        .shadow(
+                            color: isSelected ? AncientTheme.goldBright.opacity(0.60) : AncientTheme.inkBrown.opacity(0.35),
+                            radius: isSelected ? 10 : 4,
+                            x: 0,
+                            y: 4
+                        )
+                        .scaleEffect(isSelected ? 1.04 : 0.98, anchor: .bottom)
                         .padding(.bottom, 16)
                 }
-                .frame(height: max(180, maxCardHeight - 54))
+                .frame(maxWidth: .infinity)
+                .frame(height: stageHeight)
 
-                // 名牌（男將軍 / 女將軍）
+                // 3. 固定高度名字標籤（男將軍 / 女將軍 處於同一水平線）
                 Text(gender.title)
                     .font(.system(size: 18, weight: .heavy, design: .rounded))
                     .foregroundColor(isSelected ? AncientTheme.vermilionDeep : AncientTheme.inkBrown)
                     .padding(.horizontal, 18)
-                    .padding(.vertical, 7)
+                    .frame(height: nameplateHeight)
                     .background(
                         Capsule()
                             .fill(isSelected ? AncientTheme.goldBright : AncientTheme.parchmentLight)
@@ -209,16 +237,15 @@ struct CharacterCreateView: View {
             }
             .padding(.vertical, 10)
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: cardHeight, maxHeight: cardHeight)
             .background(
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(isSelected ? AncientTheme.goldBright.opacity(0.20) : Color.black.opacity(0.08))
+                    .fill(isSelected ? AncientTheme.goldBright.opacity(0.22) : Color.black.opacity(0.10))
                     .overlay(
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(isSelected ? AncientTheme.goldBright : Color.clear, lineWidth: 2.5)
+                            .stroke(isSelected ? AncientTheme.goldBright : Color.white.opacity(0.22), lineWidth: 2.5)
                     )
             )
-            .scaleEffect(isSelected ? 1.03 : 0.96)
         }
         .buttonStyle(.plain)
     }

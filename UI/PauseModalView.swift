@@ -1,17 +1,19 @@
 import SwiftUI
 
-/// 戰鬥暫停彈窗
+/// 戰鬥暫停彈窗（含音效開關；BGM 介面已於 SoundManager 預留）
 struct PauseModalView: View {
     let onResume: () -> Void
     let onRestart: () -> Void
     let onReturnToMap: () -> Void
+
+    @State private var sfxEnabled: Bool = SoundManager.shared.isSFXEnabled
 
     var body: some View {
         ZStack {
             Color.black.opacity(0.52)
                 .ignoresSafeArea()
 
-            VStack(spacing: 18) {
+            VStack(spacing: 16) {
                 Text("戰局暫停")
                     .font(.system(size: 26, weight: .heavy, design: .rounded))
                     .foregroundColor(AncientTheme.inkBrown)
@@ -19,6 +21,35 @@ struct PauseModalView: View {
                 Text(Level1Config.levelTitle)
                     .font(.system(size: 15, weight: .bold, design: .rounded))
                     .foregroundColor(AncientTheme.woodMedium)
+
+                // 戰鬥音效開關
+                Button {
+                    sfxEnabled.toggle()
+                    SoundManager.shared.setSFXEnabled(sfxEnabled)
+                    if sfxEnabled {
+                        SoundManager.shared.play(.towerBuild)
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: sfxEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                            .foregroundColor(sfxEnabled ? AncientTheme.jadeGreen : AncientTheme.vermilion)
+                        Text(sfxEnabled ? "戰鬥音效：開啟" : "戰鬥音效：關閉")
+                            .font(.system(size: 14, weight: .heavy, design: .rounded))
+                            .foregroundColor(AncientTheme.inkBrown)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(AncientTheme.parchmentMid.opacity(0.75))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(AncientTheme.woodLight, lineWidth: 1.5)
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
 
                 VStack(spacing: 12) {
                     Button(action: onResume) {
@@ -39,7 +70,7 @@ struct PauseModalView: View {
                     }
                     .buttonStyle(OrnateWoodButtonStyle())
                 }
-                .padding(.top, 4)
+                .padding(.top, 2)
             }
             .padding(24)
             .frame(maxWidth: 310)

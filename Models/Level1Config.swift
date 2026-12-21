@@ -98,7 +98,7 @@ public enum Level1Config {
     /// 木橋中央座標（供主動技能無敵軍時預設施放點）
     public static let bridgeCenter = CGPoint(x: 72.5, y: 5)
 
-    /// 精準對齊 bg_level1_bamboo 圓形石台的 8 個固定造塔位
+    /// 精準對齊 bg_level1_bamboo 全部可見圓形石台的造塔位（含右側小溪木橋旁最右邊緣圓盤）
     public static let towerPads: [TowerPadSpec] = [
         // 0: 上方中右圓盤 (px=585, py=608)
         TowerPadSpec(
@@ -118,33 +118,39 @@ public enum Level1Config {
             position: CGPoint(x: 163.5, y: 178),
             rallyPoint: CGPoint(x: 317.5, y: 175)
         ),
-        // 3: 溪流南岸左側圓盤 (px=360, py=1035)
+        // 3: 右側小溪木橋旁最右邊緣圓盤 (px=974, py=975)
         TowerPadSpec(
             id: 3,
+            position: CGPoint(x: 411.5, y: 25),
+            rallyPoint: CGPoint(x: 262.5, y: 75)
+        ),
+        // 4: 溪流南岸左側圓盤 (px=360, py=1035)
+        TowerPadSpec(
+            id: 4,
             position: CGPoint(x: -202.5, y: -35),
             rallyPoint: CGPoint(x: -87.5, y: -95)
         ),
-        // 4: 木橋正南圓盤 (px=615, py=1185)
+        // 5: 木橋正南圓盤 (px=615, py=1185)
         TowerPadSpec(
-            id: 4,
+            id: 5,
             position: CGPoint(x: 52.5, y: -185),
             rallyPoint: CGPoint(x: -107.5, y: -105)
         ),
-        // 5: 下方左彎內側圓盤 (px=416, py=1282)
+        // 6: 下方左彎內側圓盤 (px=416, py=1282)
         TowerPadSpec(
-            id: 5,
+            id: 6,
             position: CGPoint(x: -146.5, y: -282),
             rallyPoint: CGPoint(x: -332.5, y: -295)
         ),
-        // 6: 下方中右圓盤 (px=698, py=1412)
+        // 7: 下方中右圓盤 (px=698, py=1412)
         TowerPadSpec(
-            id: 6,
+            id: 7,
             position: CGPoint(x: 135.5, y: -412),
             rallyPoint: CGPoint(x: -47.5, y: -485)
         ),
-        // 7: 底部左側最後防線圓盤 (px=386, py=1528)
+        // 8: 底部左側最後防線圓盤 (px=386, py=1528)
         TowerPadSpec(
-            id: 7,
+            id: 8,
             position: CGPoint(x: -176.5, y: -528),
             rallyPoint: CGPoint(x: -37.5, y: -500)
         )

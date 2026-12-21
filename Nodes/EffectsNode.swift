@@ -207,4 +207,49 @@ enum BattleEffects {
             SKAction.removeFromParent()
         ]))
     }
+
+    /// 近戰砍擊／盾牌格擋火花特效
+    static func spawnMeleeSpark(in parent: SKNode, at position: CGPoint, isBlock: Bool = false) {
+        let flash = SKShapeNode(circleOfRadius: isBlock ? 14 : 11)
+        flash.position = position
+        flash.fillColor = isBlock
+            ? UIColor(red: 0.72, green: 0.92, blue: 1.0, alpha: 0.85)
+            : UIColor(red: 1.0, green: 0.92, blue: 0.42, alpha: 0.90)
+        flash.strokeColor = .white
+        flash.lineWidth = 2.5
+        flash.zPosition = 165
+        parent.addChild(flash)
+
+        flash.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.scale(to: 1.75, duration: 0.16),
+                SKAction.fadeOut(withDuration: 0.16)
+            ]),
+            SKAction.removeFromParent()
+        ]))
+
+        let sparkCount = isBlock ? 4 : 6
+        for i in 0..<sparkCount {
+            let angle = (CGFloat(i) / CGFloat(sparkCount)) * .pi * 2 + CGFloat.random(in: -0.35...0.35)
+            let spark = SKShapeNode(rectOf: CGSize(width: 9, height: 3), cornerRadius: 1.5)
+            spark.fillColor = isBlock
+                ? UIColor(red: 0.85, green: 0.96, blue: 1.0, alpha: 1)
+                : UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1)
+            spark.strokeColor = .clear
+            spark.position = position
+            spark.zRotation = angle
+            spark.zPosition = 166
+            parent.addChild(spark)
+
+            let dist = CGFloat.random(in: 18...34)
+            spark.run(SKAction.sequence([
+                SKAction.group([
+                    SKAction.moveBy(x: cos(angle) * dist, y: sin(angle) * dist, duration: 0.18),
+                    SKAction.fadeOut(withDuration: 0.18),
+                    SKAction.scale(to: 0.3, duration: 0.18)
+                ]),
+                SKAction.removeFromParent()
+            ]))
+        }
+    }
 }
