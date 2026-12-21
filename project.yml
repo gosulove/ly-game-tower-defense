@@ -4,7 +4,6 @@ options:
   deploymentTarget:
     iOS: "16.0"
   xcodeVersion: "15.0"
-  createIntermediateGroups: true
   defaultConfig: Debug
 
 settings:
@@ -25,16 +24,11 @@ targets:
     platform: iOS
     deploymentTarget: "16.0"
     sources:
-      - path: Models
-        group: Models
-      - path: Nodes
-        group: Nodes
-      - path: Scenes
-        group: Scenes
-      - path: UI
-        group: UI
-      - path: Assets.xcassets
-        group: Resources
+      - Models
+      - Nodes
+      - Scenes
+      - UI
+      - Assets.xcassets
     info:
       path: Info.plist
       properties:
